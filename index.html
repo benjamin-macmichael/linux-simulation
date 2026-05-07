@@ -1,0 +1,1186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Linux Scenario Simulator</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0f0f0f;--surface:#141414;--surface2:#1a1a1a;--border:#252525;
+  --text:#e0e0e0;--muted:#555;--dim:#888;
+  --green:#4ec9a0;--red:#f47067;--yellow:#e5a945;--blue:#4a9eff;--cyan:#56d3e8;
+  --ubuntu:#e95420;--rhel:#ee0000;
+}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:24px 16px;}
+.wrap{width:100%;max-width:900px;}
+header{text-align:center;margin-bottom:20px;}
+header h1{font-size:20px;font-weight:500;margin-bottom:4px;}
+header p{font-size:13px;color:var(--muted);}
+.distro-toggle{display:flex;justify-content:center;margin-bottom:18px;}
+.distro-inner{display:flex;border:1px solid var(--border);border-radius:8px;overflow:hidden;}
+.dt-btn{padding:8px 28px;font-size:13px;font-weight:500;cursor:pointer;background:var(--surface2);color:var(--muted);border:none;transition:all .15s;}
+.dt-btn.ubuntu.active{background:#3a1a0e;color:var(--ubuntu);}
+.dt-btn.rhel.active{background:#2a0808;color:var(--rhel);}
+.dt-sep{width:1px;background:var(--border);}
+.picker{display:flex;gap:10px;justify-content:center;margin-bottom:20px;flex-wrap:wrap;}
+.sc-btn{padding:10px 20px;border-radius:10px;border:1px solid var(--border);background:var(--surface2);color:var(--dim);font-size:13px;font-weight:500;cursor:pointer;transition:all .15s;text-align:center;}
+.sc-btn:hover{border-color:#444;color:var(--text);}
+.sc-btn.active{border-color:var(--blue);color:var(--blue);background:#0e1e32;}
+.sc-btn .sc-icon{font-size:20px;display:block;margin-bottom:4px;}
+.progress-wrap{margin-bottom:14px;}
+.stage-row{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px;}
+.stage-pip{height:4px;border-radius:2px;background:var(--border);transition:background .3s;min-width:8px;flex:1;}
+.stage-pip.done{background:var(--green);}
+.stage-pip.active{background:var(--blue);}
+.stage-info{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);}
+.stage-label span{color:var(--text);}
+.hint-bar{background:#1a1500;border:1px solid #3a3000;border-radius:8px;padding:10px 14px;font-size:13px;color:var(--yellow);margin-bottom:12px;display:none;line-height:1.5;}
+.hint-bar.show{display:block;}
+.terminal{background:#0a0a0a;border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:12px;}
+.term-header{background:var(--surface);padding:10px 16px;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--border);}
+.dot{width:11px;height:11px;border-radius:50%;}
+.dot.r{background:#f47067;}.dot.y{background:#e5a945;}.dot.g{background:#4ec9a0;}
+.term-title{font-size:12px;color:var(--muted);margin-left:8px;}
+.term-body{padding:16px;font-family:'Cascadia Code','Fira Code',Consolas,monospace;font-size:13px;line-height:1.7;min-height:320px;max-height:540px;overflow-y:auto;}
+.term-body::-webkit-scrollbar{width:4px;}
+.term-body::-webkit-scrollbar-thumb{background:#333;border-radius:2px;}
+.line{white-space:pre-wrap;word-break:break-all;}
+.line.out{color:#bbb;}.line.err{color:var(--red);}.line.ok{color:var(--green);}
+.line.warn{color:var(--yellow);}.line.info{color:var(--cyan);}.line.dim{color:var(--muted);}
+.prompt-line{display:flex;align-items:center;}
+.p-user{color:var(--blue);}.p-at{color:var(--muted);}.p-host{color:var(--blue);}
+.p-colon{color:var(--muted);}.p-path{color:var(--green);}.p-dollar{color:var(--muted);margin-right:6px;}
+.frozen-cmd{color:var(--text);}
+.term-input{background:transparent;border:none;outline:none;color:var(--text);font-family:'Cascadia Code','Fira Code',Consolas,monospace;font-size:13px;flex:1;caret-color:var(--blue);}
+.actions{display:flex;gap:8px;align-items:center;}
+.btn{padding:8px 16px;border-radius:8px;border:1px solid var(--border);background:var(--surface2);color:var(--dim);font-size:12px;font-weight:500;cursor:pointer;transition:all .15s;}
+.btn:hover{color:var(--text);border-color:#444;}
+.btn-hint{color:var(--yellow);border-color:#3a3000;}
+.btn-hint:hover{background:#1a1500;}
+.btn-restart{margin-left:auto;}
+.complete-banner{display:none;text-align:center;padding:32px;background:var(--surface2);border:1px solid var(--border);border-radius:12px;margin-top:16px;}
+.complete-banner.show{display:block;}
+.complete-banner h2{font-size:20px;font-weight:500;color:var(--green);margin-bottom:8px;}
+.complete-banner p{font-size:14px;color:var(--muted);}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Linux Scenario Simulator</h1>
+    <p>Work through real sysadmin scenarios — type commands, read the output, solve the problem</p>
+  </header>
+  <div class="distro-toggle">
+    <div class="distro-inner">
+      <button class="dt-btn rhel active" id="btn-rhel" onclick="setDistro('rhel')">RHEL / CentOS</button>
+      <div class="dt-sep"></div>
+      <button class="dt-btn ubuntu" id="btn-ubuntu" onclick="setDistro('ubuntu')">Ubuntu</button>
+    </div>
+  </div>
+  <div class="picker">
+    <button class="sc-btn active" onclick="loadScenario(0,true)"><span class="sc-icon">🔐</span>SSH Troubleshooting</button>
+    <button class="sc-btn" onclick="loadScenario(1,true)"><span class="sc-icon">🔥</span>High CPU Investigation</button>
+    <button class="sc-btn" onclick="loadScenario(2,true)"><span class="sc-icon">🛡️</span>New Server Hardening</button>
+  </div>
+  <div class="progress-wrap">
+    <div class="stage-row" id="stage-pips"></div>
+    <div class="stage-info">
+      <span class="stage-label">Stage: <span id="stage-name">—</span></span>
+      <span class="stage-label"><span id="stage-num">—</span></span>
+    </div>
+  </div>
+  <div class="hint-bar" id="hint-bar"></div>
+  <div class="terminal">
+    <div class="term-header">
+      <div class="dot r"></div><div class="dot y"></div><div class="dot g"></div>
+      <span class="term-title" id="term-title">terminal</span>
+    </div>
+    <div class="term-body" id="term-body"></div>
+  </div>
+  <div class="actions">
+    <button class="btn btn-hint" onclick="showHint()">💡 Hint</button>
+    <button class="btn btn-restart" onclick="restartScenario()">↺ Restart</button>
+  </div>
+  <div class="complete-banner" id="complete-banner">
+    <h2>✓ Scenario Complete</h2>
+    <p id="complete-msg"></p>
+  </div>
+</div>
+<script>
+let distro = 'rhel';
+
+// saves progress per scenario per distro: { stageIdx, done, currentHost }
+const progress = {};
+
+function progressKey(scenarioIdx, d) { return `${scenarioIdx}_${d}`; }
+
+function saveProgress() {
+  const key = progressKey(state.scenarioIdx, distro);
+  progress[key] = { stageIdx: state.stageIdx, done: state.done, currentHost: state.currentHost };
+}
+
+function setDistro(d) {
+  saveProgress(); // save current distro progress before switching
+  distro = d;
+  document.getElementById('btn-rhel').classList.toggle('active', d === 'rhel');
+  document.getElementById('btn-ubuntu').classList.toggle('active', d === 'ubuntu');
+  loadScenario(state.scenarioIdx, true); // true = restore saved progress
+}
+
+const S = [
+
+// ─── 0: SSH TROUBLESHOOTING ──────────────────────────────────────────────────
+{
+  title:"SSH Troubleshooting", host:"support-box", user:"ctl",
+  intro:{
+    rhel:[
+      {t:"warn",l:"[TICKET #4821] User 'jdoe' reports: \"I can't SSH into prod-web-01. Getting Permission denied.\""},
+      {t:"out", l:"Your job: SSH in yourself to confirm access works, dig through logs, find the config issue, and fix it."},
+      {t:"dim", l:"You are logged in as 'ctl' on your local support box (RHEL). Start by SSHing into prod-web-01."},
+    ],
+    ubuntu:[
+      {t:"warn",l:"[TICKET #4821] User 'jdoe' reports: \"I can't SSH into prod-web-01. Getting Permission denied.\""},
+      {t:"out", l:"Your job: SSH in yourself to confirm access works, dig through logs, find the config issue, and fix it."},
+      {t:"dim", l:"You are logged in as 'ctl' on your local support box (Ubuntu). Start by SSHing into prod-web-01."},
+    ],
+  },
+  stages:[
+    {
+      name:"SSH into prod-web-01",
+      hint:{rhel:"Connect to the server as yourself. Try: ssh ctl@prod-web-01", ubuntu:"Connect to the server as yourself. Try: ssh ctl@prod-web-01"},
+      accept:{
+        rhel:[{cmds:["ssh ctl@prod-web-01","ssh prod-web-01","ssh -l ctl prod-web-01"], switchHost:"prod-web-01", output:[
+          {t:"out",l:"The authenticity of host 'prod-web-01 (10.0.1.10)' can't be established."},
+          {t:"out",l:"ECDSA key fingerprint is SHA256:uX9cHk2qLmR3vPbTnYsWdAeJfKgMzQoI."},
+          {t:"out",l:"Are you sure you want to continue connecting (yes/no)? yes"},
+          {t:"out",l:"Warning: Permanently added 'prod-web-01,10.0.1.10' (ECDSA) to the list of known hosts."},
+          {t:"ok", l:"ctl@prod-web-01's password: ••••••••"},
+          {t:"ok", l:"Last login: Mon May  5 09:01:14 2025 from 10.0.1.99"},
+          {t:"dim",l:""},
+          {t:"ok", l:"✔ You connected successfully as ctl. SSH itself is working. Now check service status."},
+        ]}],
+        ubuntu:[{cmds:["ssh ctl@prod-web-01","ssh prod-web-01","ssh -l ctl prod-web-01"], switchHost:"prod-web-01", output:[
+          {t:"out",l:"The authenticity of host 'prod-web-01 (10.0.1.10)' can't be established."},
+          {t:"out",l:"ECDSA key fingerprint is SHA256:uX9cHk2qLmR3vPbTnYsWdAeJfKgMzQoI."},
+          {t:"out",l:"Are you sure you want to continue connecting (yes/no)? yes"},
+          {t:"out",l:"Warning: Permanently added 'prod-web-01,10.0.1.10' (ECDSA) to the list of known hosts."},
+          {t:"ok", l:"ctl@prod-web-01's password: ••••••••"},
+          {t:"ok", l:"Last login: Mon May  5 09:01:14 2025 from 10.0.1.99"},
+          {t:"dim",l:""},
+          {t:"ok", l:"✔ You connected successfully as ctl. SSH itself is working. Now check service status."},
+        ]}],
+      }
+    },
+    {
+      name:"Check SSH service status",
+      hint:{rhel:"Try: sudo systemctl status sshd", ubuntu:"Try: sudo systemctl status ssh"},
+      accept:{
+        rhel:[{cmds:["sudo systemctl status sshd","systemctl status sshd"], output:[
+          {t:"ok", l:"● sshd.service - OpenSSH server daemon"},
+          {t:"out",l:"     Loaded: loaded (/usr/lib/systemd/system/sshd.service; enabled)"},
+          {t:"ok", l:"     Active: active (running) since Mon 2025-05-05 09:12:44 UTC; 2h 14min ago"},
+          {t:"out",l:"   Main PID: 1023 (sshd)"},
+          {t:"dim",l:""},
+          {t:"ok", l:"✔ sshd is running. The issue is not a stopped service. Check the auth logs next."},
+        ]}],
+        ubuntu:[{cmds:["sudo systemctl status ssh","systemctl status ssh"], output:[
+          {t:"ok", l:"● ssh.service - OpenBSD Secure Shell server"},
+          {t:"out",l:"     Loaded: loaded (/lib/systemd/system/ssh.service; enabled)"},
+          {t:"ok", l:"     Active: active (running) since Mon 2025-05-05 09:12:44 UTC; 2h 14min ago"},
+          {t:"out",l:"   Main PID: 1023 (sshd)"},
+          {t:"dim",l:""},
+          {t:"ok", l:"✔ ssh is running. The issue is not a stopped service. Check the auth logs next."},
+        ]}],
+      }
+    },
+    {
+      name:"Check auth logs for jdoe",
+      hint:{rhel:"Try: sudo tail -n 30 /var/log/secure", ubuntu:"Try: sudo tail -n 30 /var/log/auth.log"},
+      accept:{
+        rhel:[{cmds:["sudo tail -n 30 /var/log/secure","sudo tail -50 /var/log/secure","sudo tail /var/log/secure","sudo cat /var/log/secure","sudo grep jdoe /var/log/secure","sudo tail -f /var/log/secure","sudo tail -n 100 /var/log/secure","sudo tail -n 20 /var/log/secure"], output:[
+          {t:"out",l:"May  5 11:08:14 prod-web-01 sshd[3821]: User jdoe from 10.0.1.45 not allowed because none of user's groups are listed in AllowGroups"},
+          {t:"out",l:"May  5 11:08:14 prod-web-01 sshd[3821]: Failed password for invalid user jdoe from 10.0.1.45 port 52341 ssh2"},
+          {t:"out",l:"May  5 11:09:02 prod-web-01 sshd[3844]: User jdoe from 10.0.1.45 not allowed because none of user's groups are listed in AllowGroups"},
+          {t:"out",l:"May  5 11:09:02 prod-web-01 sshd[3844]: Failed password for invalid user jdoe from 10.0.1.45 port 52341 ssh2"},
+          {t:"dim",l:""},
+          {t:"warn",l:"⚠ Key finding: 'none of user's groups are listed in AllowGroups'"},
+          {t:"dim",l:"The sshd_config has an AllowGroups restriction. Check what groups are listed there."},
+        ]}],
+        ubuntu:[{cmds:["sudo tail -n 30 /var/log/auth.log","sudo tail -50 /var/log/auth.log","sudo tail /var/log/auth.log","sudo cat /var/log/auth.log","sudo grep jdoe /var/log/auth.log","sudo tail -f /var/log/auth.log","sudo tail -n 100 /var/log/auth.log","sudo tail -n 20 /var/log/auth.log"], output:[
+          {t:"out",l:"May  5 11:08:14 prod-web-01 sshd[3821]: User jdoe from 10.0.1.45 not allowed because none of user's groups are listed in AllowGroups"},
+          {t:"out",l:"May  5 11:08:14 prod-web-01 sshd[3821]: Failed password for invalid user jdoe from 10.0.1.45 port 52341 ssh2"},
+          {t:"out",l:"May  5 11:09:02 prod-web-01 sshd[3844]: User jdoe from 10.0.1.45 not allowed because none of user's groups are listed in AllowGroups"},
+          {t:"out",l:"May  5 11:09:02 prod-web-01 sshd[3844]: Failed password for invalid user jdoe from 10.0.1.45 port 52341 ssh2"},
+          {t:"dim",l:""},
+          {t:"warn",l:"⚠ Key finding: 'none of user's groups are listed in AllowGroups'"},
+          {t:"dim",l:"The sshd_config has an AllowGroups restriction. Check what groups are listed there."},
+        ]}],
+      }
+    },
+    {
+      name:"Check AllowGroups in sshd_config",
+      hint:{rhel:"Try: sudo grep AllowGroups /etc/ssh/sshd_config", ubuntu:"Try: sudo grep AllowGroups /etc/ssh/sshd_config"},
+      accept:{
+        rhel:[{cmds:["sudo grep AllowGroups /etc/ssh/sshd_config","grep AllowGroups /etc/ssh/sshd_config","sudo cat /etc/ssh/sshd_config","cat /etc/ssh/sshd_config","sudo grep -i allowgroups /etc/ssh/sshd_config","sudo nano /etc/ssh/sshd_config"], output:[
+          {t:"out",l:"AllowGroups sshuser admins"},
+          {t:"dim",l:""},
+          {t:"warn",l:"Only members of 'sshuser' or 'admins' can connect via SSH."},
+          {t:"dim",l:"Now check what groups jdoe actually belongs to."},
+        ]}],
+        ubuntu:[{cmds:["sudo grep AllowGroups /etc/ssh/sshd_config","grep AllowGroups /etc/ssh/sshd_config","sudo cat /etc/ssh/sshd_config","cat /etc/ssh/sshd_config","sudo grep -i allowgroups /etc/ssh/sshd_config","sudo nano /etc/ssh/sshd_config"], output:[
+          {t:"out",l:"AllowGroups sshuser admins"},
+          {t:"dim",l:""},
+          {t:"warn",l:"Only members of 'sshuser' or 'admins' can connect via SSH."},
+          {t:"dim",l:"Now check what groups jdoe actually belongs to."},
+        ]}],
+      }
+    },
+    {
+      name:"Check jdoe's group membership",
+      hint:{rhel:"Try: groups jdoe  or  id jdoe", ubuntu:"Try: groups jdoe  or  id jdoe"},
+      accept:{
+        rhel:[{cmds:["groups jdoe","id jdoe","sudo groups jdoe","sudo id jdoe","getent group | grep jdoe"], output:[
+          {t:"out",l:"jdoe : jdoe developers webteam"},
+          {t:"dim",l:""},
+          {t:"warn",l:"jdoe is in: jdoe, developers, webteam"},
+          {t:"warn",l:"jdoe is NOT in 'sshuser' or 'admins' — that's why SSH is rejecting them."},
+          {t:"dim",l:"Also check if jdoe's account is locked before adding to the group."},
+        ]}],
+        ubuntu:[{cmds:["groups jdoe","id jdoe","sudo groups jdoe","sudo id jdoe","getent group | grep jdoe"], output:[
+          {t:"out",l:"jdoe : jdoe developers webteam"},
+          {t:"dim",l:""},
+          {t:"warn",l:"jdoe is in: jdoe, developers, webteam"},
+          {t:"warn",l:"jdoe is NOT in 'sshuser' or 'admins' — that's why SSH is rejecting them."},
+          {t:"dim",l:"Also check if jdoe's account is locked before adding to the group."},
+        ]}],
+      }
+    },
+    {
+      name:"Check if jdoe's account is locked",
+      hint:{rhel:"Try: sudo passwd -S jdoe", ubuntu:"Try: sudo passwd -S jdoe"},
+      accept:{
+        rhel:[{cmds:["sudo passwd -S jdoe","passwd -S jdoe","sudo chage -l jdoe","chage -l jdoe"], output:[
+          {t:"out",l:"jdoe PS 2025-01-15 0 99999 7 -1 (Password set, SHA512 crypt.)"},
+          {t:"dim",l:""},
+          {t:"ok", l:"✔ Account is active and not locked (PS = password set)."},
+          {t:"dim",l:"Good — the only issue is the missing group. Add jdoe to sshuser."},
+        ]}],
+        ubuntu:[{cmds:["sudo passwd -S jdoe","passwd -S jdoe","sudo chage -l jdoe","chage -l jdoe"], output:[
+          {t:"out",l:"jdoe P 01/15/2025 0 99999 7 -1"},
+          {t:"dim",l:""},
+          {t:"ok", l:"✔ Account is active and not locked (P = password set)."},
+          {t:"dim",l:"Good — the only issue is the missing group. Add jdoe to sshuser."},
+        ]}],
+      }
+    },
+    {
+      name:"Add jdoe to sshuser group",
+      hint:{rhel:"Try: sudo usermod -aG sshuser jdoe", ubuntu:"Try: sudo usermod -aG sshuser jdoe"},
+      accept:{
+        rhel:[{cmds:["sudo usermod -aG sshuser jdoe","usermod -aG sshuser jdoe","sudo gpasswd -a jdoe sshuser"], output:[
+          {t:"ok", l:"[done] jdoe added to sshuser group."},
+          {t:"dim",l:"Group changes take effect on jdoe's next login. Verify the change."},
+        ]}],
+        ubuntu:[{cmds:["sudo usermod -aG sshuser jdoe","usermod -aG sshuser jdoe","sudo gpasswd -a jdoe sshuser"], output:[
+          {t:"ok", l:"[done] jdoe added to sshuser group."},
+          {t:"dim",l:"Group changes take effect on jdoe's next login. Verify the change."},
+        ]}],
+      }
+    },
+    {
+      name:"Verify jdoe's updated groups",
+      hint:{rhel:"Try: id jdoe", ubuntu:"Try: id jdoe"},
+      accept:{
+        rhel:[{cmds:["id jdoe","groups jdoe","sudo id jdoe","sudo groups jdoe","getent group sshuser"], output:[
+          {t:"out",l:"uid=1042(jdoe) gid=1042(jdoe) groups=1042(jdoe),1010(developers),1015(webteam),1005(sshuser)"},
+          {t:"dim",l:""},
+          {t:"ok", l:"✔ jdoe is now in sshuser."},
+          {t:"dim",l:"Reload sshd so the daemon picks up the group change before jdoe tries again."},
+        ]}],
+        ubuntu:[{cmds:["id jdoe","groups jdoe","sudo id jdoe","sudo groups jdoe","getent group sshuser"], output:[
+          {t:"out",l:"uid=1042(jdoe) gid=1042(jdoe) groups=1042(jdoe),1010(developers),1015(webteam),1005(sshuser)"},
+          {t:"dim",l:""},
+          {t:"ok", l:"✔ jdoe is now in sshuser."},
+          {t:"dim",l:"Reload ssh so the daemon picks up the group change before jdoe tries again."},
+        ]}],
+      }
+    },
+    {
+      name:"Reload SSH daemon",
+      hint:{rhel:"Try: sudo systemctl reload sshd", ubuntu:"Try: sudo systemctl reload ssh"},
+      accept:{
+        rhel:[{cmds:["sudo systemctl reload sshd","systemctl reload sshd","sudo systemctl restart sshd","systemctl restart sshd"], output:[
+          {t:"ok", l:"[done] sshd reloaded — config is now active."},
+          {t:"dim",l:""},
+          {t:"ok", l:"✔ jdoe can now SSH in. Tell them to open a new session."},
+        ]}],
+        ubuntu:[{cmds:["sudo systemctl reload ssh","systemctl reload ssh","sudo systemctl restart ssh","systemctl restart ssh"], output:[
+          {t:"ok", l:"[done] ssh reloaded — config is now active."},
+          {t:"dim",l:""},
+          {t:"ok", l:"✔ jdoe can now SSH in. Tell them to open a new session."},
+        ]}],
+      }
+    },
+  ]
+},
+
+// ─── 1: HIGH CPU INVESTIGATION ───────────────────────────────────────────────
+{
+  title:"High CPU Investigation", host:"prod-app-01", user:"ctl",
+  intro:{
+    rhel:[
+      {t:"warn",l:"[ALERT] prod-app-01 CPU load has been above 95% for 20 minutes. Users reporting slow response times."},
+      {t:"out", l:"Your job: identify the process, understand why it's running, kill it, and prevent it from coming back."},
+      {t:"dim", l:"You are logged in as 'ctl' on prod-app-01 (RHEL). Start by checking the load average."},
+    ],
+    ubuntu:[
+      {t:"warn",l:"[ALERT] prod-app-01 CPU load has been above 95% for 20 minutes. Users reporting slow response times."},
+      {t:"out", l:"Your job: identify the process, understand why it's running, kill it, and prevent it from coming back."},
+      {t:"dim", l:"You are logged in as 'ctl' on prod-app-01 (Ubuntu). Start by checking the load average."},
+    ],
+  },
+  stages:[
+    {
+      name:"Check load average",
+      hint:{rhel:"Get a quick overview of system load. Try: uptime", ubuntu:"Get a quick overview of system load. Try: uptime"},
+      accept:{
+        rhel:[{cmds:["uptime","cat /proc/loadavg"], output:[
+          {t:"out",l:" 11:06:33 up 2 days,  3:14,  2 users,  load average: 7.82, 7.91, 7.88"},
+          {t:"dim",l:""},
+          {t:"warn",l:"Load average is ~7.8 on a 4-core server. Anything above 4.0 means the CPUs are saturated."},
+          {t:"dim",l:"Get a process-level view to find what's driving this."},
+        ]}],
+        ubuntu:[{cmds:["uptime","cat /proc/loadavg"], output:[
+          {t:"out",l:" 11:06:33 up 2 days,  3:14,  2 users,  load average: 7.82, 7.91, 7.88"},
+          {t:"dim",l:""},
+          {t:"warn",l:"Load average is ~7.8 on a 4-core server. Anything above 4.0 means the CPUs are saturated."},
+          {t:"dim",l:"Get a process-level view to find what's driving this."},
+        ]}],
+      }
+    },
+    {
+      name:"Identify the CPU hog",
+      hint:{rhel:"Try: ps aux --sort=-%cpu | head -15", ubuntu:"Try: ps aux --sort=-%cpu | head -15"},
+      accept:{
+        rhel:[{cmds:["top","htop","ps aux --sort=-%cpu | head -15","ps aux --sort=-%cpu | head -20","ps aux --sort=-%cpu","ps aux | head -20","ps -eo pid,ppid,cmd,%cpu,%mem --sort=-%cpu | head -15"], output:[
+          {t:"out", l:"USER       PID  %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND"},
+          {t:"warn",l:"www-data  9182  98.7  1.2 123456  9800 ?        R    10:44  18:32 python3 /opt/scripts/report_gen.py"},
+          {t:"out", l:"root         1   0.0  0.1  19364  1536 ?        Ss   May04   0:03 /sbin/init"},
+          {t:"out", l:"mysql      811   0.3  4.1 998244 33792 ?        Sl   May04   2:14 /usr/sbin/mysqld"},
+          {t:"dim", l:""},
+          {t:"warn",l:"PID 9182 — python3 /opt/scripts/report_gen.py consuming 98.7% CPU, owned by www-data."},
+          {t:"dim", l:"Check how long this process has been running."},
+        ]}],
+        ubuntu:[{cmds:["top","htop","ps aux --sort=-%cpu | head -15","ps aux --sort=-%cpu | head -20","ps aux --sort=-%cpu","ps aux | head -20","ps -eo pid,ppid,cmd,%cpu,%mem --sort=-%cpu | head -15"], output:[
+          {t:"out", l:"USER       PID  %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND"},
+          {t:"warn",l:"www-data  9182  98.7  1.2 123456  9800 ?        R    10:44  18:32 python3 /opt/scripts/report_gen.py"},
+          {t:"out", l:"root         1   0.0  0.1  19364  1536 ?        Ss   May04   0:03 /sbin/init"},
+          {t:"out", l:"mysql      811   0.3  4.1 998244 33792 ?        Sl   May04   2:14 /usr/sbin/mysqld"},
+          {t:"dim", l:""},
+          {t:"warn",l:"PID 9182 — python3 /opt/scripts/report_gen.py consuming 98.7% CPU, owned by www-data."},
+          {t:"dim", l:"Check how long this process has been running."},
+        ]}],
+      }
+    },
+    {
+      name:"Check process runtime",
+      hint:{rhel:"Try: ps -p 9182 -o pid,etime,lstart,cmd", ubuntu:"Try: ps -p 9182 -o pid,etime,lstart,cmd"},
+      accept:{
+        rhel:[{cmds:["ps -p 9182 -o pid,etime,lstart,cmd","ps -p 9182 -o etime","ps -p 9182","ps -p 9182 -f","ls -l /proc/9182","sudo ls -l /proc/9182"], output:[
+          {t:"out",l:"  PID     ELAPSED                  STARTED CMD"},
+          {t:"out",l:" 9182    00:21:08  Mon May  5 10:44:22 2025 python3 /opt/scripts/report_gen.py"},
+          {t:"dim",l:""},
+          {t:"out",l:"Running ~21 minutes — lines up exactly with the alert window."},
+          {t:"dim",l:"Check open files to see what resources this process is consuming."},
+        ]}],
+        ubuntu:[{cmds:["ps -p 9182 -o pid,etime,lstart,cmd","ps -p 9182 -o etime","ps -p 9182","ps -p 9182 -f","ls -l /proc/9182","sudo ls -l /proc/9182"], output:[
+          {t:"out",l:"  PID     ELAPSED                  STARTED CMD"},
+          {t:"out",l:" 9182    00:21:08  Mon May  5 10:44:22 2025 python3 /opt/scripts/report_gen.py"},
+          {t:"dim",l:""},
+          {t:"out",l:"Running ~21 minutes — lines up exactly with the alert window."},
+          {t:"dim",l:"Check open files to see what resources this process is consuming."},
+        ]}],
+      }
+    },
+    {
+      name:"Check open files for the process",
+      hint:{rhel:"Try: sudo lsof -p 9182", ubuntu:"Try: sudo lsof -p 9182"},
+      accept:{
+        rhel:[{cmds:["sudo lsof -p 9182","lsof -p 9182","sudo lsof -p 9182 | head -20"], output:[
+          {t:"out",l:"COMMAND   PID     USER   FD   TYPE DEVICE SIZE/OFF NODE NAME"},
+          {t:"out",l:"python3  9182 www-data  cwd    DIR    8,1     4096  128 /opt/scripts"},
+          {t:"out",l:"python3  9182 www-data    1w   REG    8,1  2147483648  999 /tmp/report.log"},
+          {t:"out",l:"python3  9182 www-data    2w   REG    8,1  2147483648  999 /tmp/report.log"},
+          {t:"dim",l:""},
+          {t:"warn",l:"⚠ /tmp/report.log is 2GB and growing. The script is filling /tmp."},
+          {t:"dim",l:"Check www-data's crontab to see what spawned this."},
+        ]}],
+        ubuntu:[{cmds:["sudo lsof -p 9182","lsof -p 9182","sudo lsof -p 9182 | head -20"], output:[
+          {t:"out",l:"COMMAND   PID     USER   FD   TYPE DEVICE SIZE/OFF NODE NAME"},
+          {t:"out",l:"python3  9182 www-data  cwd    DIR    8,1     4096  128 /opt/scripts"},
+          {t:"out",l:"python3  9182 www-data    1w   REG    8,1  2147483648  999 /tmp/report.log"},
+          {t:"out",l:"python3  9182 www-data    2w   REG    8,1  2147483648  999 /tmp/report.log"},
+          {t:"dim",l:""},
+          {t:"warn",l:"⚠ /tmp/report.log is 2GB and growing. The script is filling /tmp."},
+          {t:"dim",l:"Check www-data's crontab to see what spawned this."},
+        ]}],
+      }
+    },
+    {
+      name:"Check www-data's crontab",
+      hint:{rhel:"Try: sudo crontab -u www-data -l", ubuntu:"Try: sudo crontab -u www-data -l"},
+      accept:{
+        rhel:[{cmds:["sudo crontab -u www-data -l","crontab -u www-data -l","sudo cat /var/spool/cron/www-data","cat /var/spool/cron/crontabs/www-data","sudo cat /var/spool/cron/crontabs/www-data"], output:[
+          {t:"out", l:"# www-data crontab"},
+          {t:"warn",l:"*/1 * * * * /usr/bin/python3 /opt/scripts/report_gen.py >> /tmp/report.log 2>&1"},
+          {t:"dim", l:""},
+          {t:"warn",l:"Running every minute — that's why the process keeps respawning and the log keeps growing."},
+          {t:"dim", l:"Read the script before doing anything else."},
+        ]}],
+        ubuntu:[{cmds:["sudo crontab -u www-data -l","crontab -u www-data -l","sudo cat /var/spool/cron/crontabs/www-data"], output:[
+          {t:"out", l:"# www-data crontab"},
+          {t:"warn",l:"*/1 * * * * /usr/bin/python3 /opt/scripts/report_gen.py >> /tmp/report.log 2>&1"},
+          {t:"dim", l:""},
+          {t:"warn",l:"Running every minute — that's why the process keeps respawning and the log keeps growing."},
+          {t:"dim", l:"Read the script before doing anything else."},
+        ]}],
+      }
+    },
+    {
+      name:"Inspect the runaway script",
+      hint:{rhel:"Try: cat /opt/scripts/report_gen.py", ubuntu:"Try: cat /opt/scripts/report_gen.py"},
+      accept:{
+        rhel:[{cmds:["cat /opt/scripts/report_gen.py","sudo cat /opt/scripts/report_gen.py","less /opt/scripts/report_gen.py","head /opt/scripts/report_gen.py","head -30 /opt/scripts/report_gen.py"], output:[
+          {t:"out", l:"#!/usr/bin/env python3"},
+          {t:"out", l:"# Monthly report generator"},
+          {t:"out", l:"import time, os"},
+          {t:"dim", l:""},
+          {t:"warn",l:"results = []"},
+          {t:"warn",l:"while True:   # BUG: should be 'while len(results) < 1000'"},
+          {t:"warn",l:"    results.append(os.urandom(512))"},
+          {t:"dim", l:""},
+          {t:"warn",l:"⚠ Infinite loop. Will never exit. Now kill the process and clean up."},
+        ]}],
+        ubuntu:[{cmds:["cat /opt/scripts/report_gen.py","sudo cat /opt/scripts/report_gen.py","less /opt/scripts/report_gen.py","head /opt/scripts/report_gen.py","head -30 /opt/scripts/report_gen.py"], output:[
+          {t:"out", l:"#!/usr/bin/env python3"},
+          {t:"out", l:"# Monthly report generator"},
+          {t:"out", l:"import time, os"},
+          {t:"dim", l:""},
+          {t:"warn",l:"results = []"},
+          {t:"warn",l:"while True:   # BUG: should be 'while len(results) < 1000'"},
+          {t:"warn",l:"    results.append(os.urandom(512))"},
+          {t:"dim", l:""},
+          {t:"warn",l:"⚠ Infinite loop. Will never exit. Now kill the process and clean up."},
+        ]}],
+      }
+    },
+    {
+      name:"Kill the runaway process",
+      hint:{rhel:"Try: sudo kill -9 9182", ubuntu:"Try: sudo kill -9 9182"},
+      accept:{
+        rhel:[{cmds:["sudo kill -9 9182","kill -9 9182","sudo kill 9182","kill 9182","sudo killall python3","sudo pkill -f report_gen.py","pkill -f report_gen.py"], output:[
+          {t:"ok", l:"[killed] Process 9182 terminated."},
+          {t:"dim",l:""},
+          {t:"warn",l:"Cron will respawn it in under a minute. Remove the cron job first, then clean up the log."},
+        ]}],
+        ubuntu:[{cmds:["sudo kill -9 9182","kill -9 9182","sudo kill 9182","kill 9182","sudo killall python3","sudo pkill -f report_gen.py","pkill -f report_gen.py"], output:[
+          {t:"ok", l:"[killed] Process 9182 terminated."},
+          {t:"dim",l:""},
+          {t:"warn",l:"Cron will respawn it in under a minute. Remove the cron job first, then clean up the log."},
+        ]}],
+      }
+    },
+    {
+      name:"Remove the bad cron job",
+      hint:{rhel:"Try: sudo crontab -u www-data -r", ubuntu:"Try: sudo crontab -u www-data -r"},
+      accept:{
+        rhel:[{cmds:["sudo crontab -u www-data -r","crontab -u www-data -r","sudo crontab -u www-data -e"], output:[
+          {t:"ok", l:"[done] www-data crontab cleared."},
+          {t:"dim",l:"The script will no longer respawn. Now clean up the 2GB log file it left behind."},
+        ]}],
+        ubuntu:[{cmds:["sudo crontab -u www-data -r","crontab -u www-data -r","sudo crontab -u www-data -e"], output:[
+          {t:"ok", l:"[done] www-data crontab cleared."},
+          {t:"dim",l:"The script will no longer respawn. Now clean up the 2GB log file it left behind."},
+        ]}],
+      }
+    },
+    {
+      name:"Clean up the bloated log file",
+      hint:{rhel:"Try: sudo rm /tmp/report.log  or truncate it with: sudo truncate -s 0 /tmp/report.log", ubuntu:"Try: sudo rm /tmp/report.log  or truncate it with: sudo truncate -s 0 /tmp/report.log"},
+      accept:{
+        rhel:[{cmds:["sudo rm /tmp/report.log","rm /tmp/report.log","sudo truncate -s 0 /tmp/report.log","truncate -s 0 /tmp/report.log","sudo rm -f /tmp/report.log"], output:[
+          {t:"ok", l:"[done] /tmp/report.log removed."},
+          {t:"dim",l:"2GB freed from /tmp. Now verify the disk and CPU have both recovered."},
+        ]}],
+        ubuntu:[{cmds:["sudo rm /tmp/report.log","rm /tmp/report.log","sudo truncate -s 0 /tmp/report.log","truncate -s 0 /tmp/report.log","sudo rm -f /tmp/report.log"], output:[
+          {t:"ok", l:"[done] /tmp/report.log removed."},
+          {t:"dim",l:"2GB freed from /tmp. Now verify the disk and CPU have both recovered."},
+        ]}],
+      }
+    },
+    {
+      name:"Verify disk space recovered",
+      hint:{rhel:"Try: df -h", ubuntu:"Try: df -h"},
+      accept:{
+        rhel:[{cmds:["df -h","df -h /tmp","sudo df -h"], output:[
+          {t:"out",l:"Filesystem      Size  Used Avail Use% Mounted on"},
+          {t:"out",l:"/dev/sda1        40G   12G   28G  30% /"},
+          {t:"ok", l:"/dev/sda5        10G  1.1G  8.9G  11% /tmp"},
+          {t:"dim",l:""},
+          {t:"ok", l:"✔ /tmp is healthy. Now confirm CPU has also dropped."},
+        ]}],
+        ubuntu:[{cmds:["df -h","df -h /tmp","sudo df -h"], output:[
+          {t:"out",l:"Filesystem      Size  Used Avail Use% Mounted on"},
+          {t:"out",l:"/dev/sda1        40G   12G   28G  30% /"},
+          {t:"ok", l:"/dev/sda5        10G  1.1G  8.9G  11% /tmp"},
+          {t:"dim",l:""},
+          {t:"ok", l:"✔ /tmp is healthy. Now confirm CPU has also dropped."},
+        ]}],
+      }
+    },
+    {
+      name:"Verify CPU has recovered",
+      hint:{rhel:"Try: ps aux --sort=-%cpu | head -10", ubuntu:"Try: ps aux --sort=-%cpu | head -10"},
+      accept:{
+        rhel:[{cmds:["ps aux --sort=-%cpu | head -10","ps aux --sort=-%cpu | head -15","ps aux | grep python","top","htop","ps aux --sort=-%cpu","uptime"], output:[
+          {t:"out",l:"USER       PID  %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND"},
+          {t:"out",l:"root         1   0.0  0.1  19364  1536 ?        Ss   May04   0:03 /sbin/init"},
+          {t:"out",l:"mysql      811   0.3  4.1 998244 33792 ?        Sl   May04   2:14 /usr/sbin/mysqld"},
+          {t:"dim",l:""},
+          {t:"ok", l:"✔ No runaway python3 process. CPU load is back to normal."},
+          {t:"ok", l:"✔ Root cause: infinite loop in report_gen.py, scheduled via cron every minute."},
+        ]}],
+        ubuntu:[{cmds:["ps aux --sort=-%cpu | head -10","ps aux --sort=-%cpu | head -15","ps aux | grep python","top","htop","ps aux --sort=-%cpu","uptime"], output:[
+          {t:"out",l:"USER       PID  %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND"},
+          {t:"out",l:"root         1   0.0  0.1  19364  1536 ?        Ss   May04   0:03 /sbin/init"},
+          {t:"out",l:"mysql      811   0.3  4.1 998244 33792 ?        Sl   May04   2:14 /usr/sbin/mysqld"},
+          {t:"dim",l:""},
+          {t:"ok", l:"✔ No runaway python3 process. CPU load is back to normal."},
+          {t:"ok", l:"✔ Root cause: infinite loop in report_gen.py, scheduled via cron every minute."},
+        ]}],
+      }
+    },
+  ]
+},
+
+// ─── 2: NEW SERVER HARDENING ──────────────────────────────────────────────────
+{
+  title:"New Server Hardening", host:"new-prod-01", user:"ctl",
+  intro:{
+    rhel:[
+      {t:"warn",l:"New server 'new-prod-01' has been provisioned and handed to you for hardening."},
+      {t:"out", l:"Your job: work through the standard hardening checklist before the server goes into production."},
+      {t:"dim", l:"You are logged in as 'ctl' (RHEL). Start by checking for pending updates."},
+    ],
+    ubuntu:[
+      {t:"warn",l:"New server 'new-prod-01' has been provisioned and handed to you for hardening."},
+      {t:"out", l:"Your job: work through the standard hardening checklist before the server goes into production."},
+      {t:"dim", l:"You are logged in as 'ctl' (Ubuntu). Start by checking for pending updates."},
+    ],
+  },
+  stages:[
+    {
+      name:"Check for pending updates",
+      hint:{rhel:"Try: sudo dnf check-update", ubuntu:"Try: sudo apt update && apt list --upgradable"},
+      accept:{
+        rhel:[{cmds:["sudo dnf check-update","dnf check-update","sudo yum check-update","yum check-update"], output:[
+          {t:"warn",l:"kernel.x86_64             5.14.0-362.8.1.el9_3         baseos"},
+          {t:"warn",l:"openssl.x86_64            3.0.7-25.el9_3               baseos"},
+          {t:"warn",l:"openssh.x86_64            8.7p1-34.el9_3               baseos"},
+          {t:"warn",l:"systemd.x86_64            252-18.el9_3                 baseos"},
+          {t:"dim", l:""},
+          {t:"warn",l:"⚠ 4 pending updates including kernel and openssl. Apply them now."},
+        ]}],
+        ubuntu:[{cmds:["sudo apt update","sudo apt update && apt list --upgradable","apt list --upgradable","sudo apt-get update"], output:[
+          {t:"out", l:"Hit:1 http://archive.ubuntu.com/ubuntu jammy InRelease"},
+          {t:"out", l:"Get:2 http://security.ubuntu.com/ubuntu jammy-security InRelease"},
+          {t:"warn",l:"linux-image-generic/jammy-updates 5.15.0-91.101 amd64 [upgradable]"},
+          {t:"warn",l:"openssl/jammy-updates 3.0.2-0ubuntu1.15 amd64 [upgradable]"},
+          {t:"warn",l:"openssh-server/jammy-updates 1:8.9p1-3ubuntu0.6 amd64 [upgradable]"},
+          {t:"dim", l:""},
+          {t:"warn",l:"⚠ Pending updates including kernel and openssl. Apply them."},
+        ]}],
+      }
+    },
+    {
+      name:"Apply updates",
+      hint:{rhel:"Try: sudo dnf upgrade -y", ubuntu:"Try: sudo apt upgrade -y"},
+      accept:{
+        rhel:[{cmds:["sudo dnf upgrade -y","sudo dnf upgrade","dnf upgrade -y","sudo yum upgrade -y","sudo yum update -y","sudo dnf update -y"], output:[
+          {t:"out",l:"Upgrading:  kernel, openssl, openssh, systemd..."},
+          {t:"out",l:"Running transaction..."},
+          {t:"ok", l:"Complete!"},
+          {t:"dim",l:""},
+          {t:"warn",l:"A kernel update was applied. The server will need a reboot to use the new kernel."},
+          {t:"dim",l:"Check with the server owner before rebooting. For now, continue hardening."},
+          {t:"dim",l:"Next: verify the root account is locked."},
+        ]}],
+        ubuntu:[{cmds:["sudo apt upgrade -y","sudo apt upgrade","sudo apt-get upgrade -y","sudo apt-get upgrade"], output:[
+          {t:"out",l:"Reading package lists... Done"},
+          {t:"out",l:"Building dependency tree... Done"},
+          {t:"out",l:"Calculating upgrade... Done"},
+          {t:"out",l:"Upgrading: linux-image-generic openssl openssh-server..."},
+          {t:"ok", l:"Done."},
+          {t:"dim",l:""},
+          {t:"warn",l:"A kernel update was applied. The server will need a reboot to use the new kernel."},
+          {t:"dim",l:"Check with the server owner before rebooting. For now, continue hardening."},
+          {t:"dim",l:"Next: verify the root account is locked."},
+        ]}],
+      }
+    },
+    {
+      name:"Check if root is locked",
+      hint:{rhel:"Try: sudo passwd -S root", ubuntu:"Try: sudo passwd -S root"},
+      accept:{
+        rhel:[{cmds:["sudo passwd -S root","passwd -S root"], output:[
+          {t:"warn",l:"root PS 2025-05-01 0 99999 7 -1 (Password set, SHA512 crypt.)"},
+          {t:"dim", l:""},
+          {t:"warn",l:"⚠ Root account has a password set (PS) — it is NOT locked. Lock it now."},
+        ]}],
+        ubuntu:[{cmds:["sudo passwd -S root","passwd -S root"], output:[
+          {t:"warn",l:"root P 05/01/2025 0 99999 7 -1"},
+          {t:"dim", l:""},
+          {t:"warn",l:"⚠ Root account has a password set (P) — it is NOT locked. Lock it now."},
+        ]}],
+      }
+    },
+    {
+      name:"Lock the root account",
+      hint:{rhel:"Try: sudo passwd -l root", ubuntu:"Try: sudo passwd -l root"},
+      accept:{
+        rhel:[{cmds:["sudo passwd -l root","passwd -l root"], output:[
+          {t:"ok", l:"Locking password for user root."},
+          {t:"ok", l:"passwd: Success"},
+          {t:"dim",l:""},
+          {t:"ok", l:"✔ Root account is now locked. Direct root login via password is disabled."},
+          {t:"dim",l:"Next: check the firewall status."},
+        ]}],
+        ubuntu:[{cmds:["sudo passwd -l root","passwd -l root"], output:[
+          {t:"ok", l:"passwd: password expiry information changed."},
+          {t:"dim",l:""},
+          {t:"ok", l:"✔ Root account is now locked. Direct root login via password is disabled."},
+          {t:"dim",l:"Next: check the firewall status."},
+        ]}],
+      }
+    },
+    {
+      name:"Check firewall status",
+      hint:{rhel:"Try: sudo firewall-cmd --state", ubuntu:"Try: sudo ufw status"},
+      accept:{
+        rhel:[{cmds:["sudo firewall-cmd --state","firewall-cmd --state","sudo firewall-cmd --list-all","sudo systemctl status firewalld"], output:[
+          {t:"warn",l:"not running"},
+          {t:"dim", l:""},
+          {t:"warn",l:"⚠ Firewall is not running. Enable and start firewalld."},
+        ]}],
+        ubuntu:[{cmds:["sudo ufw status","ufw status","sudo ufw status verbose"], output:[
+          {t:"warn",l:"Status: inactive"},
+          {t:"dim", l:""},
+          {t:"warn",l:"⚠ Firewall is inactive. Enable ufw."},
+        ]}],
+      }
+    },
+    {
+      name:"Enable the firewall",
+      hint:{rhel:"Try: sudo systemctl enable --now firewalld", ubuntu:"Try: sudo ufw enable"},
+      accept:{
+        rhel:[{cmds:["sudo systemctl enable --now firewalld","sudo systemctl start firewalld","sudo systemctl enable firewalld","systemctl enable --now firewalld"], output:[
+          {t:"ok", l:"Created symlink /etc/systemd/system/multi-user.target.wants/firewalld.service"},
+          {t:"ok", l:"[done] firewalld started and enabled on boot."},
+          {t:"dim",l:"Now allow SSH through the firewall so you don't get locked out."},
+        ]}],
+        ubuntu:[{cmds:["sudo ufw enable","ufw enable"], output:[
+          {t:"out",l:"Command may disrupt existing ssh connections. Proceed with operation (y|n)? y"},
+          {t:"ok", l:"Firewall is active and enabled on system startup"},
+          {t:"dim",l:"Now allow SSH through the firewall so you don't get locked out."},
+        ]}],
+      }
+    },
+    {
+      name:"Allow SSH through firewall",
+      hint:{rhel:"Try: sudo firewall-cmd --permanent --add-service=ssh && sudo firewall-cmd --reload", ubuntu:"Try: sudo ufw allow ssh"},
+      accept:{
+        rhel:[{cmds:["sudo firewall-cmd --permanent --add-service=ssh","firewall-cmd --permanent --add-service=ssh","sudo firewall-cmd --permanent --add-port=22/tcp","sudo firewall-cmd --add-service=ssh"], output:[
+          {t:"ok", l:"success"},
+          {t:"dim",l:"Run firewall-cmd --reload to activate the permanent rule."},
+        ]}],
+        ubuntu:[{cmds:["sudo ufw allow ssh","ufw allow ssh","sudo ufw allow 22","sudo ufw allow 22/tcp"], output:[
+          {t:"ok", l:"Rules updated"},
+          {t:"ok", l:"Rules updated (v6)"},
+          {t:"dim",l:"SSH allowed. Now allow HTTP (port 80)."},
+        ]}],
+      }
+    },
+    {
+      name:"Allow HTTP through firewall",
+      hint:{rhel:"Try: sudo firewall-cmd --permanent --add-service=http", ubuntu:"Try: sudo ufw allow http"},
+      accept:{
+        rhel:[{cmds:["sudo firewall-cmd --permanent --add-service=http","firewall-cmd --permanent --add-service=http","sudo firewall-cmd --permanent --add-port=80/tcp"], output:[
+          {t:"ok", l:"success"},
+          {t:"dim",l:"Now reload the firewall to activate both permanent rules."},
+        ]}],
+        ubuntu:[{cmds:["sudo ufw allow http","ufw allow http","sudo ufw allow 80","sudo ufw allow 80/tcp"], output:[
+          {t:"ok", l:"Rules updated"},
+          {t:"ok", l:"Rules updated (v6)"},
+          {t:"dim",l:"Now verify the firewall rules look correct."},
+        ]}],
+      }
+    },
+    {
+      name:"Reload firewall and verify",
+      hint:{rhel:"Try: sudo firewall-cmd --reload then sudo firewall-cmd --list-all", ubuntu:"Try: sudo ufw status"},
+      accept:{
+        rhel:[{cmds:["sudo firewall-cmd --reload","firewall-cmd --reload","sudo firewall-cmd --list-all","firewall-cmd --list-all"], output:[
+          {t:"ok", l:"success"},
+          {t:"out",l:"public (active)"},
+          {t:"out",l:"  services: cockpit dhcpv6-client http ssh"},
+          {t:"dim",l:""},
+          {t:"ok", l:"✔ Firewall active. SSH and HTTP open. All other inbound blocked."},
+          {t:"dim",l:"Next: check what local user accounts exist on this server."},
+        ]}],
+        ubuntu:[{cmds:["sudo ufw status","ufw status","sudo ufw status verbose"], output:[
+          {t:"out",l:"Status: active"},
+          {t:"out",l:"To                         Action      From"},
+          {t:"out",l:"22/tcp                     ALLOW IN    Anywhere"},
+          {t:"out",l:"80/tcp                     ALLOW IN    Anywhere"},
+          {t:"dim",l:""},
+          {t:"ok", l:"✔ Firewall active. SSH and HTTP open. All other inbound blocked."},
+          {t:"dim",l:"Next: check what local user accounts exist on this server."},
+        ]}],
+      }
+    },
+    {
+      name:"Check local user accounts",
+      hint:{rhel:"Try: awk -F: '{ print $1}' /etc/passwd | less", ubuntu:"Try: awk -F: '{ print $1}' /etc/passwd | less"},
+      accept:{
+        rhel:[{cmds:["awk -F: '{ print $1}' /etc/passwd | less","awk -F: '{ print $1}' /etc/passwd","cat /etc/passwd","sudo cat /etc/passwd","getent passwd"], output:[
+          {t:"out",l:"root"},
+          {t:"out",l:"bin"},
+          {t:"out",l:"daemon"},
+          {t:"out",l:"nobody"},
+          {t:"out",l:"ctl"},
+          {t:"warn",l:"oldadmin"},
+          {t:"out",l:"apache"},
+          {t:"dim",l:""},
+          {t:"warn",l:"⚠ 'oldadmin' is a leftover account that shouldn't be here. Remove it."},
+        ]}],
+        ubuntu:[{cmds:["awk -F: '{ print $1}' /etc/passwd | less","awk -F: '{ print $1}' /etc/passwd","cat /etc/passwd","sudo cat /etc/passwd","getent passwd"], output:[
+          {t:"out",l:"root"},
+          {t:"out",l:"daemon"},
+          {t:"out",l:"nobody"},
+          {t:"out",l:"ctl"},
+          {t:"warn",l:"oldadmin"},
+          {t:"out",l:"www-data"},
+          {t:"dim",l:""},
+          {t:"warn",l:"⚠ 'oldadmin' is a leftover account that shouldn't be here. Remove it."},
+        ]}],
+      }
+    },
+    {
+      name:"Remove the unauthorized user account",
+      hint:{rhel:"Try: sudo userdel -r oldadmin", ubuntu:"Try: sudo userdel -r oldadmin  or  sudo deluser oldadmin"},
+      accept:{
+        rhel:[{cmds:["sudo userdel -r oldadmin","userdel -r oldadmin","sudo userdel oldadmin"], output:[
+          {t:"ok", l:"[done] User 'oldadmin' and home directory removed."},
+          {t:"dim",l:"Next: check that ctl has sudo access but is NOT in the sshuser group."},
+        ]}],
+        ubuntu:[{cmds:["sudo userdel -r oldadmin","userdel -r oldadmin","sudo deluser oldadmin","sudo deluser --remove-home oldadmin"], output:[
+          {t:"ok", l:"[done] User 'oldadmin' removed."},
+          {t:"dim",l:"Next: check that ctl has sudo access but is NOT in the sshuser group."},
+        ]}],
+      }
+    },
+    {
+      name:"Verify ctl's group membership",
+      hint:{rhel:"Try: groups ctl", ubuntu:"Try: groups ctl"},
+      accept:{
+        rhel:[{cmds:["groups ctl","id ctl","sudo groups ctl","sudo id ctl"], output:[
+          {t:"out",l:"ctl : ctl wheel"},
+          {t:"dim",l:""},
+          {t:"ok", l:"✔ ctl is in 'wheel' (sudo access)."},
+          {t:"ok", l:"✔ ctl is NOT in 'sshuser' — correct, ctl should use the console not SSH for admin work."},
+          {t:"dim",l:"Next: check that SSH AllowGroups is configured correctly."},
+        ]}],
+        ubuntu:[{cmds:["groups ctl","id ctl","sudo groups ctl","sudo id ctl"], output:[
+          {t:"out",l:"ctl : ctl sudo"},
+          {t:"dim",l:""},
+          {t:"ok", l:"✔ ctl is in 'sudo' (sudo access)."},
+          {t:"ok", l:"✔ ctl is NOT in 'sshuser' — correct, ctl should use the console not SSH for admin work."},
+          {t:"dim",l:"Next: check that SSH AllowGroups is configured correctly."},
+        ]}],
+      }
+    },
+    {
+      name:"Verify SSH AllowGroups is set",
+      hint:{rhel:"Try: sudo grep AllowGroups /etc/ssh/sshd_config", ubuntu:"Try: sudo grep AllowGroups /etc/ssh/sshd_config"},
+      accept:{
+        rhel:[{cmds:["sudo grep AllowGroups /etc/ssh/sshd_config","grep AllowGroups /etc/ssh/sshd_config","sudo cat /etc/ssh/sshd_config","cat /etc/ssh/sshd_config"], output:[
+          {t:"warn",l:"(no output)"},
+          {t:"dim", l:""},
+          {t:"warn",l:"⚠ No AllowGroups line found. Without it, any valid user account can SSH in."},
+          {t:"dim", l:"Add an AllowGroups line restricting SSH to the sshuser group."},
+        ]}],
+        ubuntu:[{cmds:["sudo grep AllowGroups /etc/ssh/sshd_config","grep AllowGroups /etc/ssh/sshd_config","sudo cat /etc/ssh/sshd_config","cat /etc/ssh/sshd_config"], output:[
+          {t:"warn",l:"(no output)"},
+          {t:"dim", l:""},
+          {t:"warn",l:"⚠ No AllowGroups line found. Without it, any valid user account can SSH in."},
+          {t:"dim", l:"Add an AllowGroups line restricting SSH to the sshuser group."},
+        ]}],
+      }
+    },
+    {
+      name:"Add AllowGroups to sshd_config",
+      hint:{rhel:"Try: echo 'AllowGroups sshuser' | sudo tee -a /etc/ssh/sshd_config", ubuntu:"Try: echo 'AllowGroups sshuser' | sudo tee -a /etc/ssh/sshd_config"},
+      accept:{
+        rhel:[{cmds:["echo 'AllowGroups sshuser' | sudo tee -a /etc/ssh/sshd_config","sudo nano /etc/ssh/sshd_config","sudo vi /etc/ssh/sshd_config","sudo vim /etc/ssh/sshd_config","echo 'AllowGroups sshuser' >> /etc/ssh/sshd_config"], output:[
+          {t:"ok", l:"AllowGroups sshuser"},
+          {t:"ok", l:"[done] AllowGroups added to sshd_config."},
+          {t:"dim",l:"Reload sshd to apply the change."},
+        ]}],
+        ubuntu:[{cmds:["echo 'AllowGroups sshuser' | sudo tee -a /etc/ssh/sshd_config","sudo nano /etc/ssh/sshd_config","sudo vi /etc/ssh/sshd_config","sudo vim /etc/ssh/sshd_config","echo 'AllowGroups sshuser' >> /etc/ssh/sshd_config"], output:[
+          {t:"ok", l:"AllowGroups sshuser"},
+          {t:"ok", l:"[done] AllowGroups added to sshd_config."},
+          {t:"dim",l:"Reload ssh to apply the change."},
+        ]}],
+      }
+    },
+    {
+      name:"Reload SSH to apply config",
+      hint:{rhel:"Try: sudo systemctl reload sshd", ubuntu:"Try: sudo systemctl reload ssh"},
+      accept:{
+        rhel:[{cmds:["sudo systemctl reload sshd","systemctl reload sshd","sudo systemctl restart sshd"], output:[
+          {t:"ok", l:"[done] sshd reloaded."},
+          {t:"dim",l:"Next: check that MySQL root is password protected."},
+        ]}],
+        ubuntu:[{cmds:["sudo systemctl reload ssh","systemctl reload ssh","sudo systemctl restart ssh"], output:[
+          {t:"ok", l:"[done] ssh reloaded."},
+          {t:"dim",l:"Next: check that MySQL root is password protected."},
+        ]}],
+      }
+    },
+    {
+      name:"Check MySQL root is password protected",
+      hint:{rhel:"Try: sudo mysql -u root -e \"SELECT user, authentication_string FROM mysql.user WHERE user='root';\"", ubuntu:"Try: sudo mysql -u root -e \"SELECT user, authentication_string FROM mysql.user WHERE user='root';\""},
+      accept:{
+        rhel:[{cmds:["sudo mysql -u root","sudo mysql -u root -e \"SELECT user, authentication_string FROM mysql.user WHERE user='root';\"","mysql -u root -e \"SELECT user, authentication_string FROM mysql.user WHERE user='root';\"","sudo mysql"], output:[
+          {t:"out",l:"+------+-----------------------+"},
+          {t:"out",l:"| user | authentication_string  |"},
+          {t:"out",l:"+------+-----------------------+"},
+          {t:"warn",l:"| root |                       |"},
+          {t:"out",l:"+------+-----------------------+"},
+          {t:"dim",l:""},
+          {t:"warn",l:"⚠ MySQL root has no password set. Set one now."},
+        ]}],
+        ubuntu:[{cmds:["sudo mysql -u root","sudo mysql -u root -e \"SELECT user, authentication_string FROM mysql.user WHERE user='root';\"","mysql -u root -e \"SELECT user, authentication_string FROM mysql.user WHERE user='root';\"","sudo mysql"], output:[
+          {t:"out",l:"+------+-----------------------+"},
+          {t:"out",l:"| user | authentication_string  |"},
+          {t:"out",l:"+------+-----------------------+"},
+          {t:"warn",l:"| root |                       |"},
+          {t:"out",l:"+------+-----------------------+"},
+          {t:"dim",l:""},
+          {t:"warn",l:"⚠ MySQL root has no password set. Set one now."},
+        ]}],
+      }
+    },
+    {
+      name:"Set MySQL root password",
+      hint:{rhel:"Try: sudo mysqladmin -u root password 'StrongPass123!'", ubuntu:"Try: sudo mysqladmin -u root password 'StrongPass123!'"},
+      accept:{
+        rhel:[{cmds:["sudo mysqladmin -u root password 'StrongPass123!'","sudo mysql_secure_installation","mysql_secure_installation","sudo mysqladmin -u root password"], output:[
+          {t:"ok", l:"[done] MySQL root password set."},
+          {t:"dim",l:"Next: check what services are running and disable any that shouldn't be."},
+        ]}],
+        ubuntu:[{cmds:["sudo mysqladmin -u root password 'StrongPass123!'","sudo mysql_secure_installation","mysql_secure_installation","sudo mysqladmin -u root password"], output:[
+          {t:"ok", l:"[done] MySQL root password set."},
+          {t:"dim",l:"Next: check what services are running and disable any that shouldn't be."},
+        ]}],
+      }
+    },
+    {
+      name:"Check running services",
+      hint:{rhel:"Try: sudo systemctl list-units --type=service --state=running", ubuntu:"Try: sudo systemctl list-units --type=service --state=running"},
+      accept:{
+        rhel:[{cmds:["sudo systemctl list-units --type=service --state=running","systemctl list-units --type=service --state=running","sudo systemctl list-units --type=service","sudo service --status-all"], output:[
+          {t:"out", l:"UNIT                     LOAD   ACTIVE SUB     DESCRIPTION"},
+          {t:"out", l:"crond.service            loaded active running Command Scheduler"},
+          {t:"out", l:"firewalld.service        loaded active running firewalld"},
+          {t:"out", l:"mysqld.service           loaded active running MySQL Server"},
+          {t:"out", l:"nginx.service            loaded active running nginx"},
+          {t:"out", l:"sshd.service             loaded active running OpenSSH"},
+          {t:"warn",l:"telnet.service           loaded active running Telnet Server"},
+          {t:"dim", l:""},
+          {t:"warn",l:"⚠ telnet is running — this is unencrypted and should not be on a production server. Disable it."},
+        ]}],
+        ubuntu:[{cmds:["sudo systemctl list-units --type=service --state=running","systemctl list-units --type=service --state=running","sudo systemctl list-units --type=service","sudo service --status-all"], output:[
+          {t:"out", l:"UNIT                     LOAD   ACTIVE SUB     DESCRIPTION"},
+          {t:"out", l:"cron.service             loaded active running Regular background program processing daemon"},
+          {t:"out", l:"mysql.service            loaded active running MySQL Community Server"},
+          {t:"out", l:"nginx.service            loaded active running nginx"},
+          {t:"out", l:"ssh.service              loaded active running OpenBSD Secure Shell server"},
+          {t:"out", l:"ufw.service              loaded active running Uncomplicated firewall"},
+          {t:"warn",l:"telnet.service           loaded active running Telnet Server"},
+          {t:"dim", l:""},
+          {t:"warn",l:"⚠ telnet is running — this is unencrypted and should not be on a production server. Disable it."},
+        ]}],
+      }
+    },
+    {
+      name:"Disable the telnet service",
+      hint:{rhel:"Try: sudo systemctl disable --now telnet", ubuntu:"Try: sudo systemctl disable --now telnet"},
+      accept:{
+        rhel:[{cmds:["sudo systemctl disable --now telnet","sudo systemctl stop telnet","sudo systemctl disable telnet","systemctl disable --now telnet"], output:[
+          {t:"ok", l:"[done] telnet stopped and disabled."},
+          {t:"dim",l:"Next: install net-tools so ifconfig is available on this server."},
+        ]}],
+        ubuntu:[{cmds:["sudo systemctl disable --now telnet","sudo systemctl stop telnet","sudo systemctl disable telnet","systemctl disable --now telnet"], output:[
+          {t:"ok", l:"[done] telnet stopped and disabled."},
+          {t:"dim",l:"Next: install net-tools so ifconfig is available on this server."},
+        ]}],
+      }
+    },
+    {
+      name:"Install net-tools",
+      hint:{rhel:"Try: sudo dnf install net-tools -y", ubuntu:"Try: sudo apt install net-tools -y"},
+      accept:{
+        rhel:[{cmds:["sudo dnf install net-tools -y","sudo dnf install net-tools","dnf install net-tools -y","sudo yum install net-tools -y"], output:[
+          {t:"out",l:"Resolving dependencies..."},
+          {t:"out",l:"Installing: net-tools x86_64 2.0-0.62.20160912git.el9"},
+          {t:"ok", l:"Complete!"},
+          {t:"dim",l:"ifconfig is now available. Next: check for and remove Sophos if it's installed."},
+        ]}],
+        ubuntu:[{cmds:["sudo apt install net-tools -y","sudo apt install net-tools","apt install net-tools -y","sudo apt-get install net-tools -y"], output:[
+          {t:"out",l:"Reading package lists... Done"},
+          {t:"out",l:"The following NEW packages will be installed: net-tools"},
+          {t:"ok", l:"Setting up net-tools (1.60+git20181103.0eebece-1ubuntu5)..."},
+          {t:"dim",l:"ifconfig is now available. Next: check for and remove Sophos if it's installed."},
+        ]}],
+      }
+    },
+    {
+      name:"Check for and remove Sophos",
+      hint:{rhel:"Try: sudo find / -name 'uninstall.sh' 2>/dev/null", ubuntu:"Try: sudo find / -name 'uninstall.sh' 2>/dev/null"},
+      accept:{
+        rhel:[{cmds:["sudo find / -name 'uninstall.sh' 2>/dev/null","find / -name 'uninstall.sh' 2>/dev/null","ls /opt/sophos-av","sudo ls /opt/sophos-av","cd /opt/sophos-av"], output:[
+          {t:"out",l:"/opt/sophos-av/uninstall.sh"},
+          {t:"dim",l:""},
+          {t:"warn",l:"Sophos is installed. Run the uninstall script to remove it — Falcon is the approved security agent."},
+          {t:"dim",l:"Try: sudo /opt/sophos-av/uninstall.sh"},
+        ]}],
+        ubuntu:[{cmds:["sudo find / -name 'uninstall.sh' 2>/dev/null","find / -name 'uninstall.sh' 2>/dev/null","ls /opt/sophos-av","sudo ls /opt/sophos-av","cd /opt/sophos-av"], output:[
+          {t:"out",l:"/opt/sophos-av/uninstall.sh"},
+          {t:"dim",l:""},
+          {t:"warn",l:"Sophos is installed. Run the uninstall script to remove it — Falcon is the approved security agent."},
+          {t:"dim",l:"Try: sudo /opt/sophos-av/uninstall.sh"},
+        ]}],
+      }
+    },
+    {
+      name:"Uninstall Sophos",
+      hint:{rhel:"Try: sudo /opt/sophos-av/uninstall.sh", ubuntu:"Try: sudo /opt/sophos-av/uninstall.sh"},
+      accept:{
+        rhel:[{cmds:["sudo /opt/sophos-av/uninstall.sh","/opt/sophos-av/uninstall.sh","sudo sh /opt/sophos-av/uninstall.sh"], output:[
+          {t:"out",l:"Stopping Sophos Anti-Virus..."},
+          {t:"out",l:"Removing Sophos Anti-Virus..."},
+          {t:"ok", l:"Sophos Anti-Virus has been uninstalled."},
+          {t:"dim",l:""},
+          {t:"ok", l:"✔ Server hardening complete. Remember to: reboot to apply kernel updates, install Falcon, and add to Veeam."},
+        ]}],
+        ubuntu:[{cmds:["sudo /opt/sophos-av/uninstall.sh","/opt/sophos-av/uninstall.sh","sudo sh /opt/sophos-av/uninstall.sh"], output:[
+          {t:"out",l:"Stopping Sophos Anti-Virus..."},
+          {t:"out",l:"Removing Sophos Anti-Virus..."},
+          {t:"ok", l:"Sophos Anti-Virus has been uninstalled."},
+          {t:"dim",l:""},
+          {t:"ok", l:"✔ Server hardening complete. Remember to: reboot to apply kernel updates, install Falcon, and add to Veeam."},
+        ]}],
+      }
+    },
+  ]
+},
+
+]; // end scenarios
+
+// ─── NEUTRAL COMMANDS ─────────────────────────────────────────────────────────
+const NEUTRAL = [
+  {re:/^pwd$/,           out:[{t:"out",l:"~"}]},
+  {re:/^ls(\s.*)?$/,     out:[{t:"out",l:"total 0"}]},
+  {re:/^clear$/,         special:"clear"},
+  {re:/^whoami$/,        out:[{t:"out",l:()=>state.scenario.user}]},
+  {re:/^date$/,          out:[{t:"out",l:()=>new Date().toString()}]},
+  {re:/^uname -r$/,      out:[{t:"out",l:"5.14.0-284.11.1.el9_2.x86_64"}]},
+  {re:/^uname -a$/,      out:[{t:"out",l:"Linux new-prod-01 5.14.0-284.11.1.el9_2.x86_64 #1 SMP x86_64 GNU/Linux"}]},
+  {re:/^uptime$/,        out:[{t:"out",l:" 11:22:01 up 1 day, 2:09, 1 user, load average: 0.15, 0.12, 0.10"}]},
+  {re:/^history(\s.*)?$/,out:[{t:"dim",l:"(history not available in simulator)"}]},
+  {re:/^man\s+\S+$/,     out:[{t:"dim",l:"(man pages not available — use the Hint button if stuck)"}]},
+  {re:/^echo\s+.+$/,     out:[{t:"out",l:(cmd)=>cmd.replace(/^echo\s+/,'')}]},
+  {re:/^exit$/,          out:[{t:"dim",l:"(exit not available — use Restart to reset)"}]},
+  {re:/^sudo su.*/,      out:[{t:"dim",l:"(already elevated in this simulator)"}]},
+];
+
+// ─── STATE ────────────────────────────────────────────────────────────────────
+const state={scenarioIdx:0,scenario:null,stageIdx:0,done:false,currentHost:''};
+
+// ─── CORE ─────────────────────────────────────────────────────────────────────
+function loadScenario(idx, restoreProgress=false){
+  saveProgress(); // save before switching scenario too
+  state.scenarioIdx=idx;
+  state.scenario=S[idx];
+
+  const key = progressKey(idx, distro);
+  const saved = restoreProgress && progress[key];
+  state.stageIdx = saved ? saved.stageIdx : 0;
+  state.done     = saved ? saved.done     : false;
+  state.currentHost = saved ? saved.currentHost : S[idx].host;
+  document.querySelectorAll('.sc-btn').forEach((b,i)=>b.classList.toggle('active',i===idx));
+  document.getElementById('term-title').textContent=state.scenario.user+'@'+state.scenario.host;
+  document.getElementById('complete-banner').classList.remove('show');
+  document.getElementById('hint-bar').classList.remove('show');
+  clearTerminal();
+  state.scenario.intro[distro].forEach(l=>appendLine(l.l,l.t));
+  appendBlank();
+  appendPromptInput();
+  updateProgress();
+  refocus();
+}
+
+function clearTerminal(){document.getElementById('term-body').innerHTML='';}
+
+function appendLine(text,type='out'){
+  const body=document.getElementById('term-body');
+  const d=document.createElement('div');
+  d.className='line '+type;
+  d.textContent=text;
+  body.appendChild(d);
+  scrollToBottom();
+}
+
+function appendBlank(){appendLine('','dim');}
+
+function appendPromptInput(){
+  const body=document.getElementById('term-body');
+  const old=body.querySelector('.prompt-line');
+  if(old){
+    const inp=old.querySelector('input');
+    if(inp){
+      const s=document.createElement('span');
+      s.className='frozen-cmd';
+      s.textContent=inp.value;
+      old.replaceChild(s,inp);
+    }
+    old.classList.remove('prompt-line');
+  }
+  const sc=state.scenario;
+  const host=state.currentHost||sc.host;
+  const pl=document.createElement('div');
+  pl.className='prompt-line';
+  pl.innerHTML=`<span class="p-user">${sc.user}</span><span class="p-at">@</span><span class="p-host">${host}</span><span class="p-colon">:</span><span class="p-path">~</span><span class="p-dollar"> $</span><input class="term-input" id="term-input" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">`;
+  body.appendChild(pl);
+  scrollToBottom();
+}
+
+function scrollToBottom(){const b=document.getElementById('term-body');b.scrollTop=b.scrollHeight;}
+function refocus(){const i=document.getElementById('term-input');if(i)i.focus();}
+
+function onKey(e){
+  if(e.key!=='Enter')return;
+  const inp=e.target;
+  const cmd=inp.value.trim();
+  if(!cmd)return;
+  inp.disabled=true;
+  const sc=state.scenario;
+  if(state.done){
+    appendLine('Scenario complete. Pick a new one or restart.','dim');
+    appendBlank();
+    appendPromptInput();
+    refocus();
+    return;
+  }
+  document.getElementById('hint-bar').classList.remove('show');
+
+  // stage accepts take priority
+  const stage=sc.stages[state.stageIdx];
+  const accepts=stage.accept[distro];
+  const match=accepts.find(a=>a.cmds.some(c=>cmd===c));
+
+  if(!match){
+    const neutral=NEUTRAL.find(n=>n.re.test(cmd));
+    if(neutral){
+      if(neutral.special==='clear'){clearTerminal();appendPromptInput();refocus();return;}
+      neutral.out.forEach(l=>{
+        const text=typeof l.l==='function'?l.l(cmd):l.l;
+        appendLine(text,l.t);
+      });
+      appendBlank();appendPromptInput();refocus();
+      return;
+    }
+  }
+
+  if(match){
+    match.output.forEach(l=>appendLine(l.l,l.t));
+    appendBlank();
+    if(match.switchHost){
+      state.currentHost=match.switchHost;
+      document.getElementById('term-title').textContent=sc.user+'@'+match.switchHost;
+    }
+    state.stageIdx++;
+    saveProgress();
+    if(state.stageIdx>=sc.stages.length){
+      state.done=true;
+      updateProgress();
+      showComplete();
+      return;
+    }
+    updateProgress();
+    appendPromptInput();
+    refocus();
+    return;
+  }
+
+  appendLine(`bash: ${cmd.split(' ')[0]}: command not found`,'err');
+  appendLine(`(Not the right command for this stage — try 💡 Hint if stuck)`,'dim');
+  appendBlank();
+  appendPromptInput();
+  refocus();
+}
+
+function updateProgress(){
+  const sc=state.scenario;
+  const total=sc.stages.length;
+  const done=state.stageIdx;
+  const pip=document.getElementById('stage-pips');
+  pip.innerHTML='';
+  for(let i=0;i<total;i++){
+    const d=document.createElement('div');
+    d.className='stage-pip'+(i<done?' done':i===done?' active':'');
+    pip.appendChild(d);
+  }
+  document.getElementById('stage-name').textContent=state.done?'Complete!':sc.stages[done]?.name||'';
+  document.getElementById('stage-num').textContent=state.done?`${total}/${total}`:`${done+1} / ${total}`;
+}
+
+function showHint(){
+  if(state.done)return;
+  const stage=state.scenario.stages[state.stageIdx];
+  const bar=document.getElementById('hint-bar');
+  bar.textContent='💡 '+stage.hint[distro];
+  bar.classList.add('show');
+}
+
+function showComplete(){
+  document.getElementById('complete-banner').classList.add('show');
+  document.getElementById('complete-msg').textContent=
+    `You completed "${state.scenario.title}" on ${distro==='rhel'?'RHEL / CentOS':'Ubuntu'}. Well done.`;
+}
+
+function restartScenario(){loadScenario(state.scenarioIdx);}
+
+document.getElementById('term-body').addEventListener('keydown',e=>{
+  if(e.target.classList.contains('term-input'))onKey(e);
+});
+document.addEventListener('click',e=>{
+  if(!e.target.classList.contains('term-input'))refocus();
+});
+
+loadScenario(0);
+</script>
+</body>
+</html>
