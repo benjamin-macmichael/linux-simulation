@@ -80,7 +80,7 @@ header p{font-size:13px;color:var(--muted);}
   </div>
   <div class="picker">
     <button class="sc-btn active" onclick="loadScenario(0,true)"><span class="sc-icon">🔐</span>SSH Troubleshooting</button>
-    <button class="sc-btn" onclick="loadScenario(1,true)"><span class="sc-icon">🔥</span>High CPU Investigation</button>
+    <button class="sc-btn" onclick="loadScenario(1,true)"><span class="sc-icon">🗄️</span>MySQL Setup</button>
     <button class="sc-btn" onclick="loadScenario(2,true)"><span class="sc-icon">🛡️</span>New Server Hardening</button>
   </div>
   <div class="progress-wrap">
@@ -325,239 +325,415 @@ const S = [
   ]
 },
 
-// ─── 1: HIGH CPU INVESTIGATION ───────────────────────────────────────────────
+// ─── 1: MYSQL SETUP ──────────────────────────────────────────────────────────
 {
-  title:"High CPU Investigation", host:"prod-app-01", user:"ctl",
+  title:"MySQL Setup", host:"new-db-01", user:"ctl",
   intro:{
     rhel:[
-      {t:"warn",l:"[ALERT] prod-app-01 CPU load has been above 95% for 20 minutes. Users reporting slow response times."},
-      {t:"out", l:"Your job: identify the process, understand why it's running, kill it, and prevent it from coming back."},
-      {t:"dim", l:"You are logged in as 'ctl' on prod-app-01 (RHEL). Start by checking the load average."},
+      {t:"warn",l:"[TICKET #5102] New server 'new-db-01' needs MySQL installed and configured. Tom needs his own MySQL account with full privileges."},
+      {t:"out", l:"Your job: install MySQL, secure it, set the root password, fix the timezone, then create Tom's account."},
+      {t:"dim", l:"You are logged in as 'ctl' on new-db-01 (RHEL). Start by installing MySQL."},
     ],
     ubuntu:[
-      {t:"warn",l:"[ALERT] prod-app-01 CPU load has been above 95% for 20 minutes. Users reporting slow response times."},
-      {t:"out", l:"Your job: identify the process, understand why it's running, kill it, and prevent it from coming back."},
-      {t:"dim", l:"You are logged in as 'ctl' on prod-app-01 (Ubuntu). Start by checking the load average."},
+      {t:"warn",l:"[TICKET #5102] New server 'new-db-01' needs MySQL installed and configured. Tom needs his own MySQL account with full privileges."},
+      {t:"out", l:"Your job: install MySQL, secure it, set the root password, fix the timezone, then create Tom's account."},
+      {t:"dim", l:"You are logged in as 'ctl' on new-db-01 (Ubuntu). Start by installing MySQL."},
     ],
   },
   stages:[
     {
-      name:"Check load average",
-      hint:{rhel:"Get a quick overview of system load. Try: uptime", ubuntu:"Get a quick overview of system load. Try: uptime"},
+      name:"Install MySQL",
+      hint:{rhel:"Try: sudo dnf install mysql-server -y", ubuntu:"Try: sudo apt install mysql-server -y"},
       accept:{
-        rhel:[{cmds:["uptime","cat /proc/loadavg"], output:[
-          {t:"out",l:" 11:06:33 up 2 days,  3:14,  2 users,  load average: 7.82, 7.91, 7.88"},
-          {t:"dim",l:""},
-          {t:"warn",l:"Load average is ~7.8 on a 4-core server. Anything above 4.0 means the CPUs are saturated."},
-          {t:"dim",l:"Get a process-level view to find what's driving this."},
+        rhel:[{cmds:["sudo dnf install mysql-server -y","sudo dnf install mysql-server","dnf install mysql-server -y","sudo yum install mysql-server -y"], output:[
+          {t:"out",l:"Resolving dependencies..."},
+          {t:"out",l:"Installing: mysql-server x86_64 8.0.36"},
+          {t:"out",l:"Installing dependencies: mysql mysql-common mysql-errmsg"},
+          {t:"ok", l:"Complete!"},
+          {t:"dim",l:"MySQL installed. Start and enable the service."},
         ]}],
-        ubuntu:[{cmds:["uptime","cat /proc/loadavg"], output:[
-          {t:"out",l:" 11:06:33 up 2 days,  3:14,  2 users,  load average: 7.82, 7.91, 7.88"},
-          {t:"dim",l:""},
-          {t:"warn",l:"Load average is ~7.8 on a 4-core server. Anything above 4.0 means the CPUs are saturated."},
-          {t:"dim",l:"Get a process-level view to find what's driving this."},
+        ubuntu:[{cmds:["sudo apt install mysql-server -y","sudo apt install mysql-server","apt install mysql-server -y","sudo apt-get install mysql-server -y"], output:[
+          {t:"out",l:"Reading package lists... Done"},
+          {t:"out",l:"The following NEW packages will be installed: mysql-server mysql-client mysql-common"},
+          {t:"out",l:"Unpacking mysql-server-8.0 ..."},
+          {t:"ok", l:"Setting up mysql-server-8.0 (8.0.36-0ubuntu0.22.04.1) ..."},
+          {t:"dim",l:"MySQL installed. Start and enable the service."},
         ]}],
       }
     },
     {
-      name:"Identify the CPU hog",
-      hint:{rhel:"Try: ps aux --sort=-%cpu | head -15", ubuntu:"Try: ps aux --sort=-%cpu | head -15"},
+      name:"Start and enable MySQL",
+      hint:{rhel:"Try: sudo systemctl enable --now mysqld", ubuntu:"Try: sudo systemctl enable --now mysql"},
       accept:{
-        rhel:[{cmds:["top","htop","ps aux --sort=-%cpu | head -15","ps aux --sort=-%cpu | head -20","ps aux --sort=-%cpu","ps aux | head -20","ps -eo pid,ppid,cmd,%cpu,%mem --sort=-%cpu | head -15"], output:[
-          {t:"out", l:"USER       PID  %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND"},
-          {t:"warn",l:"www-data  9182  98.7  1.2 123456  9800 ?        R    10:44  18:32 python3 /opt/scripts/report_gen.py"},
-          {t:"out", l:"root         1   0.0  0.1  19364  1536 ?        Ss   May04   0:03 /sbin/init"},
-          {t:"out", l:"mysql      811   0.3  4.1 998244 33792 ?        Sl   May04   2:14 /usr/sbin/mysqld"},
-          {t:"dim", l:""},
-          {t:"warn",l:"PID 9182 — python3 /opt/scripts/report_gen.py consuming 98.7% CPU, owned by www-data."},
-          {t:"dim", l:"Check how long this process has been running."},
+        rhel:[{cmds:["sudo systemctl enable --now mysqld","sudo systemctl start mysqld","sudo systemctl enable mysqld","systemctl enable --now mysqld"], output:[
+          {t:"ok", l:"Created symlink /etc/systemd/system/multi-user.target.wants/mysqld.service"},
+          {t:"ok", l:"[done] mysqld started and enabled on boot."},
+          {t:"dim",l:"Now run the secure installation script to harden MySQL."},
         ]}],
-        ubuntu:[{cmds:["top","htop","ps aux --sort=-%cpu | head -15","ps aux --sort=-%cpu | head -20","ps aux --sort=-%cpu","ps aux | head -20","ps -eo pid,ppid,cmd,%cpu,%mem --sort=-%cpu | head -15"], output:[
-          {t:"out", l:"USER       PID  %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND"},
-          {t:"warn",l:"www-data  9182  98.7  1.2 123456  9800 ?        R    10:44  18:32 python3 /opt/scripts/report_gen.py"},
-          {t:"out", l:"root         1   0.0  0.1  19364  1536 ?        Ss   May04   0:03 /sbin/init"},
-          {t:"out", l:"mysql      811   0.3  4.1 998244 33792 ?        Sl   May04   2:14 /usr/sbin/mysqld"},
-          {t:"dim", l:""},
-          {t:"warn",l:"PID 9182 — python3 /opt/scripts/report_gen.py consuming 98.7% CPU, owned by www-data."},
-          {t:"dim", l:"Check how long this process has been running."},
+        ubuntu:[{cmds:["sudo systemctl enable --now mysql","sudo systemctl start mysql","sudo systemctl enable mysql","systemctl enable --now mysql"], output:[
+          {t:"ok", l:"Synchronizing state of mysql.service with SysV service script with /lib/systemd/systemd-sysv-install."},
+          {t:"ok", l:"[done] mysql started and enabled on boot."},
+          {t:"dim",l:"Now run the secure installation script to harden MySQL."},
         ]}],
       }
     },
     {
-      name:"Check process runtime",
-      hint:{rhel:"Try: ps -p 9182 -o pid,etime,lstart,cmd", ubuntu:"Try: ps -p 9182 -o pid,etime,lstart,cmd"},
+      name:"Run mysql_secure_installation",
+      hint:{rhel:"Try: sudo mysql_secure_installation", ubuntu:"Try: sudo mysql_secure_installation"},
       accept:{
-        rhel:[{cmds:["ps -p 9182 -o pid,etime,lstart,cmd","ps -p 9182 -o etime","ps -p 9182","ps -p 9182 -f","ls -l /proc/9182","sudo ls -l /proc/9182"], output:[
-          {t:"out",l:"  PID     ELAPSED                  STARTED CMD"},
-          {t:"out",l:" 9182    00:21:08  Mon May  5 10:44:22 2025 python3 /opt/scripts/report_gen.py"},
+        rhel:[{cmds:["sudo mysql_secure_installation","mysql_secure_installation"], output:[
+          {t:"out",l:"Securing the MySQL server deployment."},
+          {t:"out",l:""},
+          {t:"out",l:"VALIDATE PASSWORD COMPONENT can be used to test passwords..."},
+          {t:"out",l:"Press y|Y for Yes, any other key for No: No"},
+          {t:"out",l:""},
+          {t:"out",l:"Remove anonymous users? (Press y|Y for Yes): Yes"},
+          {t:"ok", l:" ... Success!"},
+          {t:"out",l:""},
+          {t:"out",l:"Disallow root login remotely? (Press y|Y for Yes): Yes"},
+          {t:"ok", l:" ... Success!"},
+          {t:"out",l:""},
+          {t:"out",l:"Remove test database and access to it? (Press y|Y for Yes): Yes"},
+          {t:"ok", l:" ... Success!"},
+          {t:"out",l:""},
+          {t:"out",l:"Reload privilege tables now? (Press y|Y for Yes): Yes"},
+          {t:"ok", l:" ... Success!"},
           {t:"dim",l:""},
-          {t:"out",l:"Running ~21 minutes — lines up exactly with the alert window."},
-          {t:"dim",l:"Check open files to see what resources this process is consuming."},
+          {t:"ok", l:"MySQL is now secured. Next: log in as root to set the root password."},
         ]}],
-        ubuntu:[{cmds:["ps -p 9182 -o pid,etime,lstart,cmd","ps -p 9182 -o etime","ps -p 9182","ps -p 9182 -f","ls -l /proc/9182","sudo ls -l /proc/9182"], output:[
-          {t:"out",l:"  PID     ELAPSED                  STARTED CMD"},
-          {t:"out",l:" 9182    00:21:08  Mon May  5 10:44:22 2025 python3 /opt/scripts/report_gen.py"},
+        ubuntu:[{cmds:["sudo mysql_secure_installation","mysql_secure_installation"], output:[
+          {t:"out",l:"Securing the MySQL server deployment."},
+          {t:"out",l:""},
+          {t:"out",l:"VALIDATE PASSWORD COMPONENT can be used to test passwords..."},
+          {t:"out",l:"Press y|Y for Yes, any other key for No: No"},
+          {t:"out",l:""},
+          {t:"out",l:"Remove anonymous users? (Press y|Y for Yes): Yes"},
+          {t:"ok", l:" ... Success!"},
+          {t:"out",l:""},
+          {t:"out",l:"Disallow root login remotely? (Press y|Y for Yes): Yes"},
+          {t:"ok", l:" ... Success!"},
+          {t:"out",l:""},
+          {t:"out",l:"Remove test database and access to it? (Press y|Y for Yes): Yes"},
+          {t:"ok", l:" ... Success!"},
+          {t:"out",l:""},
+          {t:"out",l:"Reload privilege tables now? (Press y|Y for Yes): Yes"},
+          {t:"ok", l:" ... Success!"},
           {t:"dim",l:""},
-          {t:"out",l:"Running ~21 minutes — lines up exactly with the alert window."},
-          {t:"dim",l:"Check open files to see what resources this process is consuming."},
+          {t:"ok", l:"MySQL is now secured. Next: log in as root to set the root password."},
         ]}],
       }
     },
     {
-      name:"Check open files for the process",
-      hint:{rhel:"Try: sudo lsof -p 9182", ubuntu:"Try: sudo lsof -p 9182"},
+      name:"Log into MySQL as root",
+      hint:{rhel:"Try: sudo mysql -u root", ubuntu:"Try: sudo mysql"},
       accept:{
-        rhel:[{cmds:["sudo lsof -p 9182","lsof -p 9182","sudo lsof -p 9182 | head -20"], output:[
-          {t:"out",l:"COMMAND   PID     USER   FD   TYPE DEVICE SIZE/OFF NODE NAME"},
-          {t:"out",l:"python3  9182 www-data  cwd    DIR    8,1     4096  128 /opt/scripts"},
-          {t:"out",l:"python3  9182 www-data    1w   REG    8,1  2147483648  999 /tmp/report.log"},
-          {t:"out",l:"python3  9182 www-data    2w   REG    8,1  2147483648  999 /tmp/report.log"},
+        rhel:[{cmds:["sudo mysql -u root","mysql -u root","sudo mysql","mysql"], output:[
+          {t:"out",l:"Welcome to the MySQL monitor.  Commands end with ; or \\g."},
+          {t:"out",l:"Your MySQL connection id is 8"},
+          {t:"out",l:"Server version: 8.0.36 MySQL Community Server - GPL"},
           {t:"dim",l:""},
-          {t:"warn",l:"⚠ /tmp/report.log is 2GB and growing. The script is filling /tmp."},
-          {t:"dim",l:"Check www-data's crontab to see what spawned this."},
+          {t:"out",l:"Type 'help;' or '\\h' for help. Type '\\c' to clear the current input statement."},
+          {t:"out",l:""},
+          {t:"out",l:"mysql>"},
+          {t:"dim",l:""},
+          {t:"dim",l:"You are now inside the MySQL shell. Set the root password."},
         ]}],
-        ubuntu:[{cmds:["sudo lsof -p 9182","lsof -p 9182","sudo lsof -p 9182 | head -20"], output:[
-          {t:"out",l:"COMMAND   PID     USER   FD   TYPE DEVICE SIZE/OFF NODE NAME"},
-          {t:"out",l:"python3  9182 www-data  cwd    DIR    8,1     4096  128 /opt/scripts"},
-          {t:"out",l:"python3  9182 www-data    1w   REG    8,1  2147483648  999 /tmp/report.log"},
-          {t:"out",l:"python3  9182 www-data    2w   REG    8,1  2147483648  999 /tmp/report.log"},
+        ubuntu:[{cmds:["sudo mysql -u root","mysql -u root","sudo mysql","mysql"], output:[
+          {t:"out",l:"Welcome to the MySQL monitor.  Commands end with ; or \\g."},
+          {t:"out",l:"Your MySQL connection id is 8"},
+          {t:"out",l:"Server version: 8.0.36-0ubuntu0.22.04.1 (Ubuntu)"},
           {t:"dim",l:""},
-          {t:"warn",l:"⚠ /tmp/report.log is 2GB and growing. The script is filling /tmp."},
-          {t:"dim",l:"Check www-data's crontab to see what spawned this."},
+          {t:"out",l:"Type 'help;' or '\\h' for help. Type '\\c' to clear the current input statement."},
+          {t:"out",l:""},
+          {t:"out",l:"mysql>"},
+          {t:"dim",l:""},
+          {t:"dim",l:"You are now inside the MySQL shell. Set the root password."},
         ]}],
       }
     },
     {
-      name:"Check www-data's crontab",
-      hint:{rhel:"Try: sudo crontab -u www-data -l", ubuntu:"Try: sudo crontab -u www-data -l"},
+      name:"Set the MySQL root password",
+      hint:{rhel:"Try: ALTER USER 'root'@'localhost' IDENTIFIED WITH mysql_native_password BY 'SecurePass123!';", ubuntu:"Try: ALTER USER 'root'@'localhost' IDENTIFIED WITH mysql_native_password BY 'SecurePass123!';"},
       accept:{
-        rhel:[{cmds:["sudo crontab -u www-data -l","crontab -u www-data -l","sudo cat /var/spool/cron/www-data","cat /var/spool/cron/crontabs/www-data","sudo cat /var/spool/cron/crontabs/www-data"], output:[
-          {t:"out", l:"# www-data crontab"},
-          {t:"warn",l:"*/1 * * * * /usr/bin/python3 /opt/scripts/report_gen.py >> /tmp/report.log 2>&1"},
-          {t:"dim", l:""},
-          {t:"warn",l:"Running every minute — that's why the process keeps respawning and the log keeps growing."},
-          {t:"dim", l:"Read the script before doing anything else."},
+        rhel:[{cmds:[
+          "ALTER USER 'root'@'localhost' IDENTIFIED WITH mysql_native_password BY 'SecurePass123!';",
+          "ALTER USER 'root'@'localhost' IDENTIFIED WITH mysql_native_password by 'SecurePass123!';",
+          "alter user 'root'@'localhost' identified with mysql_native_password by 'SecurePass123!';",
+        ], output:[
+          {t:"ok", l:"Query OK, 0 rows affected (0.02 sec)"},
+          {t:"dim",l:""},
+          {t:"ok", l:"✔ Root password set. Run FLUSH PRIVILEGES to apply."},
         ]}],
-        ubuntu:[{cmds:["sudo crontab -u www-data -l","crontab -u www-data -l","sudo cat /var/spool/cron/crontabs/www-data"], output:[
-          {t:"out", l:"# www-data crontab"},
-          {t:"warn",l:"*/1 * * * * /usr/bin/python3 /opt/scripts/report_gen.py >> /tmp/report.log 2>&1"},
-          {t:"dim", l:""},
-          {t:"warn",l:"Running every minute — that's why the process keeps respawning and the log keeps growing."},
-          {t:"dim", l:"Read the script before doing anything else."},
+        ubuntu:[{cmds:[
+          "ALTER USER 'root'@'localhost' IDENTIFIED WITH mysql_native_password BY 'SecurePass123!';",
+          "ALTER USER 'root'@'localhost' IDENTIFIED WITH mysql_native_password by 'SecurePass123!';",
+          "alter user 'root'@'localhost' identified with mysql_native_password by 'SecurePass123!';",
+        ], output:[
+          {t:"ok", l:"Query OK, 0 rows affected (0.02 sec)"},
+          {t:"dim",l:""},
+          {t:"ok", l:"✔ Root password set. Run FLUSH PRIVILEGES to apply."},
         ]}],
       }
     },
     {
-      name:"Inspect the runaway script",
-      hint:{rhel:"Try: cat /opt/scripts/report_gen.py", ubuntu:"Try: cat /opt/scripts/report_gen.py"},
+      name:"Flush privileges and exit",
+      hint:{rhel:"Try: FLUSH PRIVILEGES; then exit;", ubuntu:"Try: FLUSH PRIVILEGES; then exit;"},
       accept:{
-        rhel:[{cmds:["cat /opt/scripts/report_gen.py","sudo cat /opt/scripts/report_gen.py","less /opt/scripts/report_gen.py","head /opt/scripts/report_gen.py","head -30 /opt/scripts/report_gen.py"], output:[
-          {t:"out", l:"#!/usr/bin/env python3"},
-          {t:"out", l:"# Monthly report generator"},
-          {t:"out", l:"import time, os"},
-          {t:"dim", l:""},
-          {t:"warn",l:"results = []"},
-          {t:"warn",l:"while True:   # BUG: should be 'while len(results) < 1000'"},
-          {t:"warn",l:"    results.append(os.urandom(512))"},
-          {t:"dim", l:""},
-          {t:"warn",l:"⚠ Infinite loop. Will never exit. Now kill the process and clean up."},
+        rhel:[{cmds:["FLUSH PRIVILEGES;","flush privileges;","FLUSH PRIVILEGES","exit","exit;","quit","quit;"], output:[
+          {t:"ok", l:"Query OK, 0 rows affected (0.01 sec)"},
+          {t:"dim",l:""},
+          {t:"dim",l:"Type exit; to leave the MySQL shell, then fix the server timezone."},
         ]}],
-        ubuntu:[{cmds:["cat /opt/scripts/report_gen.py","sudo cat /opt/scripts/report_gen.py","less /opt/scripts/report_gen.py","head /opt/scripts/report_gen.py","head -30 /opt/scripts/report_gen.py"], output:[
-          {t:"out", l:"#!/usr/bin/env python3"},
-          {t:"out", l:"# Monthly report generator"},
-          {t:"out", l:"import time, os"},
-          {t:"dim", l:""},
-          {t:"warn",l:"results = []"},
-          {t:"warn",l:"while True:   # BUG: should be 'while len(results) < 1000'"},
-          {t:"warn",l:"    results.append(os.urandom(512))"},
-          {t:"dim", l:""},
-          {t:"warn",l:"⚠ Infinite loop. Will never exit. Now kill the process and clean up."},
+        ubuntu:[{cmds:["FLUSH PRIVILEGES;","flush privileges;","FLUSH PRIVILEGES","exit","exit;","quit","quit;"], output:[
+          {t:"ok", l:"Query OK, 0 rows affected (0.01 sec)"},
+          {t:"dim",l:""},
+          {t:"dim",l:"Type exit; to leave the MySQL shell, then fix the server timezone."},
         ]}],
       }
     },
     {
-      name:"Kill the runaway process",
-      hint:{rhel:"Try: sudo kill -9 9182", ubuntu:"Try: sudo kill -9 9182"},
+      name:"Set system timezone",
+      hint:{rhel:"Try: sudo timedatectl set-timezone America/Denver", ubuntu:"Try: sudo timedatectl set-timezone America/Denver"},
       accept:{
-        rhel:[{cmds:["sudo kill -9 9182","kill -9 9182","sudo kill 9182","kill 9182","sudo killall python3","sudo pkill -f report_gen.py","pkill -f report_gen.py"], output:[
-          {t:"ok", l:"[killed] Process 9182 terminated."},
-          {t:"dim",l:""},
-          {t:"warn",l:"Cron will respawn it in under a minute. Remove the cron job first, then clean up the log."},
+        rhel:[{cmds:["sudo timedatectl set-timezone America/Denver","timedatectl set-timezone America/Denver"], output:[
+          {t:"ok", l:"[done] System timezone set to America/Denver."},
+          {t:"dim",l:"Verify the time looks correct."},
         ]}],
-        ubuntu:[{cmds:["sudo kill -9 9182","kill -9 9182","sudo kill 9182","kill 9182","sudo killall python3","sudo pkill -f report_gen.py","pkill -f report_gen.py"], output:[
-          {t:"ok", l:"[killed] Process 9182 terminated."},
-          {t:"dim",l:""},
-          {t:"warn",l:"Cron will respawn it in under a minute. Remove the cron job first, then clean up the log."},
+        ubuntu:[{cmds:["sudo timedatectl set-timezone America/Denver","timedatectl set-timezone America/Denver"], output:[
+          {t:"ok", l:"[done] System timezone set to America/Denver."},
+          {t:"dim",l:"Verify the time looks correct."},
         ]}],
       }
     },
     {
-      name:"Remove the bad cron job",
-      hint:{rhel:"Try: sudo crontab -u www-data -r", ubuntu:"Try: sudo crontab -u www-data -r"},
+      name:"Verify system time",
+      hint:{rhel:"Try: timedatectl", ubuntu:"Try: timedatectl"},
       accept:{
-        rhel:[{cmds:["sudo crontab -u www-data -r","crontab -u www-data -r","sudo crontab -u www-data -e"], output:[
-          {t:"ok", l:"[done] www-data crontab cleared."},
-          {t:"dim",l:"The script will no longer respawn. Now clean up the 2GB log file it left behind."},
+        rhel:[{cmds:["timedatectl","sudo timedatectl","date"], output:[
+          {t:"out",l:"               Local time: Mon 2025-05-05 09:14:32 MDT"},
+          {t:"out",l:"           Universal time: Mon 2025-05-05 15:14:32 UTC"},
+          {t:"out",l:"                 RTC time: Mon 2025-05-05 15:14:32"},
+          {t:"out",l:"                Time zone: America/Denver (MDT, -0600)"},
+          {t:"ok", l:"         NTP synchronized: yes"},
+          {t:"dim",l:""},
+          {t:"ok", l:"✔ Timezone is correct. Now verify MySQL is also using the right time."},
         ]}],
-        ubuntu:[{cmds:["sudo crontab -u www-data -r","crontab -u www-data -r","sudo crontab -u www-data -e"], output:[
-          {t:"ok", l:"[done] www-data crontab cleared."},
-          {t:"dim",l:"The script will no longer respawn. Now clean up the 2GB log file it left behind."},
+        ubuntu:[{cmds:["timedatectl","sudo timedatectl","date"], output:[
+          {t:"out",l:"               Local time: Mon 2025-05-05 09:14:32 MDT"},
+          {t:"out",l:"           Universal time: Mon 2025-05-05 15:14:32 UTC"},
+          {t:"out",l:"                 RTC time: Mon 2025-05-05 15:14:32"},
+          {t:"out",l:"                Time zone: America/Denver (MDT, -0600)"},
+          {t:"ok", l:"         NTP synchronized: yes"},
+          {t:"dim",l:""},
+          {t:"ok", l:"✔ Timezone is correct. Now verify MySQL is also using the right time."},
         ]}],
       }
     },
     {
-      name:"Clean up the bloated log file",
-      hint:{rhel:"Try: sudo rm /tmp/report.log  or truncate it with: sudo truncate -s 0 /tmp/report.log", ubuntu:"Try: sudo rm /tmp/report.log  or truncate it with: sudo truncate -s 0 /tmp/report.log"},
+      name:"Check MySQL time",
+      hint:{rhel:"Log into MySQL and run: select now();", ubuntu:"Log into MySQL and run: select now();"},
       accept:{
-        rhel:[{cmds:["sudo rm /tmp/report.log","rm /tmp/report.log","sudo truncate -s 0 /tmp/report.log","truncate -s 0 /tmp/report.log","sudo rm -f /tmp/report.log"], output:[
-          {t:"ok", l:"[done] /tmp/report.log removed."},
-          {t:"dim",l:"2GB freed from /tmp. Now verify the disk and CPU have both recovered."},
+        rhel:[{cmds:["mysql -u root -p","sudo mysql -u root -p","select now();","SELECT NOW();"], output:[
+          {t:"out",l:"mysql> select now();"},
+          {t:"warn",l:"+---------------------+"},
+          {t:"warn",l:"| now()               |"},
+          {t:"warn",l:"+---------------------+"},
+          {t:"warn",l:"| 2025-05-05 15:14:35 |"},
+          {t:"warn",l:"+---------------------+"},
+          {t:"dim",l:""},
+          {t:"warn",l:"⚠ MySQL is showing UTC time, not MDT. Fix the MySQL config to use the system timezone."},
         ]}],
-        ubuntu:[{cmds:["sudo rm /tmp/report.log","rm /tmp/report.log","sudo truncate -s 0 /tmp/report.log","truncate -s 0 /tmp/report.log","sudo rm -f /tmp/report.log"], output:[
-          {t:"ok", l:"[done] /tmp/report.log removed."},
-          {t:"dim",l:"2GB freed from /tmp. Now verify the disk and CPU have both recovered."},
+        ubuntu:[{cmds:["mysql -u root -p","sudo mysql -u root -p","select now();","SELECT NOW();"], output:[
+          {t:"out",l:"mysql> select now();"},
+          {t:"warn",l:"+---------------------+"},
+          {t:"warn",l:"| now()               |"},
+          {t:"warn",l:"+---------------------+"},
+          {t:"warn",l:"| 2025-05-05 15:14:35 |"},
+          {t:"warn",l:"+---------------------+"},
+          {t:"dim",l:""},
+          {t:"warn",l:"⚠ MySQL is showing UTC time, not MDT. Fix the MySQL config to use the system timezone."},
         ]}],
       }
     },
     {
-      name:"Verify disk space recovered",
-      hint:{rhel:"Try: df -h", ubuntu:"Try: df -h"},
+      name:"Fix MySQL timezone config",
+      hint:{rhel:"Edit the MySQL config: sudo nano /etc/my.cnf  and add default-time-zone = 'SYSTEM' under [mysqld]", ubuntu:"Edit the MySQL config: sudo nano /etc/mysql/mysql.conf.d/mysqld.cnf  and add default-time-zone = 'SYSTEM' under [mysqld]"},
       accept:{
-        rhel:[{cmds:["df -h","df -h /tmp","sudo df -h"], output:[
-          {t:"out",l:"Filesystem      Size  Used Avail Use% Mounted on"},
-          {t:"out",l:"/dev/sda1        40G   12G   28G  30% /"},
-          {t:"ok", l:"/dev/sda5        10G  1.1G  8.9G  11% /tmp"},
-          {t:"dim",l:""},
-          {t:"ok", l:"✔ /tmp is healthy. Now confirm CPU has also dropped."},
+        rhel:[{cmds:["sudo nano /etc/my.cnf","sudo vi /etc/my.cnf","sudo vim /etc/my.cnf","nano /etc/my.cnf"], output:[
+          {t:"ok", l:"[done] Added 'default-time-zone = SYSTEM' under [mysqld] in /etc/my.cnf."},
+          {t:"dim",l:"Restart MySQL to apply the change."},
         ]}],
-        ubuntu:[{cmds:["df -h","df -h /tmp","sudo df -h"], output:[
-          {t:"out",l:"Filesystem      Size  Used Avail Use% Mounted on"},
-          {t:"out",l:"/dev/sda1        40G   12G   28G  30% /"},
-          {t:"ok", l:"/dev/sda5        10G  1.1G  8.9G  11% /tmp"},
-          {t:"dim",l:""},
-          {t:"ok", l:"✔ /tmp is healthy. Now confirm CPU has also dropped."},
+        ubuntu:[{cmds:["sudo nano /etc/mysql/mysql.conf.d/mysqld.cnf","sudo vi /etc/mysql/mysql.conf.d/mysqld.cnf","sudo vim /etc/mysql/mysql.conf.d/mysqld.cnf","nano /etc/mysql/mysql.conf.d/mysqld.cnf"], output:[
+          {t:"ok", l:"[done] Added 'default-time-zone = SYSTEM' under [mysqld] in mysqld.cnf."},
+          {t:"dim",l:"Restart MySQL to apply the change."},
         ]}],
       }
     },
     {
-      name:"Verify CPU has recovered",
-      hint:{rhel:"Try: ps aux --sort=-%cpu | head -10", ubuntu:"Try: ps aux --sort=-%cpu | head -10"},
+      name:"Restart MySQL",
+      hint:{rhel:"Try: sudo systemctl restart mysqld", ubuntu:"Try: sudo systemctl restart mysql"},
       accept:{
-        rhel:[{cmds:["ps aux --sort=-%cpu | head -10","ps aux --sort=-%cpu | head -15","ps aux | grep python","top","htop","ps aux --sort=-%cpu","uptime"], output:[
-          {t:"out",l:"USER       PID  %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND"},
-          {t:"out",l:"root         1   0.0  0.1  19364  1536 ?        Ss   May04   0:03 /sbin/init"},
-          {t:"out",l:"mysql      811   0.3  4.1 998244 33792 ?        Sl   May04   2:14 /usr/sbin/mysqld"},
-          {t:"dim",l:""},
-          {t:"ok", l:"✔ No runaway python3 process. CPU load is back to normal."},
-          {t:"ok", l:"✔ Root cause: infinite loop in report_gen.py, scheduled via cron every minute."},
+        rhel:[{cmds:["sudo systemctl restart mysqld","systemctl restart mysqld","sudo service mysqld restart"], output:[
+          {t:"ok", l:"[done] mysqld restarted."},
+          {t:"dim",l:"Verify MySQL now shows the correct local time."},
         ]}],
-        ubuntu:[{cmds:["ps aux --sort=-%cpu | head -10","ps aux --sort=-%cpu | head -15","ps aux | grep python","top","htop","ps aux --sort=-%cpu","uptime"], output:[
-          {t:"out",l:"USER       PID  %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND"},
-          {t:"out",l:"root         1   0.0  0.1  19364  1536 ?        Ss   May04   0:03 /sbin/init"},
-          {t:"out",l:"mysql      811   0.3  4.1 998244 33792 ?        Sl   May04   2:14 /usr/sbin/mysqld"},
+        ubuntu:[{cmds:["sudo systemctl restart mysql","systemctl restart mysql","sudo service mysql restart"], output:[
+          {t:"ok", l:"[done] mysql restarted."},
+          {t:"dim",l:"Verify MySQL now shows the correct local time."},
+        ]}],
+      }
+    },
+    {
+      name:"Verify MySQL time is now correct",
+      hint:{rhel:"Log back into MySQL and run: select now();", ubuntu:"Log back into MySQL and run: select now();"},
+      accept:{
+        rhel:[{cmds:["select now();","SELECT NOW();","mysql -u root -p","sudo mysql -u root -p"], output:[
+          {t:"out",l:"mysql> select now();"},
+          {t:"ok", l:"+---------------------+"},
+          {t:"ok", l:"| now()               |"},
+          {t:"ok", l:"+---------------------+"},
+          {t:"ok", l:"| 2025-05-05 09:14:52 |"},
+          {t:"ok", l:"+---------------------+"},
           {t:"dim",l:""},
-          {t:"ok", l:"✔ No runaway python3 process. CPU load is back to normal."},
-          {t:"ok", l:"✔ Root cause: infinite loop in report_gen.py, scheduled via cron every minute."},
+          {t:"ok", l:"✔ MySQL is now showing MDT time. Now create Tom's MySQL account."},
+        ]}],
+        ubuntu:[{cmds:["select now();","SELECT NOW();","mysql -u root -p","sudo mysql -u root -p"], output:[
+          {t:"out",l:"mysql> select now();"},
+          {t:"ok", l:"+---------------------+"},
+          {t:"ok", l:"| now()               |"},
+          {t:"ok", l:"+---------------------+"},
+          {t:"ok", l:"| 2025-05-05 09:14:52 |"},
+          {t:"ok", l:"+---------------------+"},
+          {t:"dim",l:""},
+          {t:"ok", l:"✔ MySQL is now showing MDT time. Now create Tom's MySQL account."},
+        ]}],
+      }
+    },
+    {
+      name:"Create Tom's MySQL user",
+      hint:{rhel:"Try: create user 'tom'@'localhost' identified by 'SecurePass123!';", ubuntu:"Try: create user 'tom'@'localhost' identified by 'SecurePass123!';"},
+      accept:{
+        rhel:[{cmds:[
+          "create user 'tom'@'localhost' identified by 'SecurePass123!';",
+          "CREATE USER 'tom'@'localhost' IDENTIFIED BY 'SecurePass123!';",
+          "create user 'tom'@'localhost' identified by 'SecurePass123!'",
+        ], output:[
+          {t:"ok", l:"Query OK, 0 rows affected (0.01 sec)"},
+          {t:"dim",l:""},
+          {t:"ok", l:"✔ User 'tom' created. Verify the account exists."},
+        ]}],
+        ubuntu:[{cmds:[
+          "create user 'tom'@'localhost' identified by 'SecurePass123!';",
+          "CREATE USER 'tom'@'localhost' IDENTIFIED BY 'SecurePass123!';",
+          "create user 'tom'@'localhost' identified by 'SecurePass123!'",
+        ], output:[
+          {t:"ok", l:"Query OK, 0 rows affected (0.01 sec)"},
+          {t:"dim",l:""},
+          {t:"ok", l:"✔ User 'tom' created. Verify the account exists."},
+        ]}],
+      }
+    },
+    {
+      name:"Verify Tom's account exists",
+      hint:{rhel:"Try: select user, host from mysql.user;", ubuntu:"Try: select user, host from mysql.user;"},
+      accept:{
+        rhel:[{cmds:["select user, host from mysql.user;","SELECT user, host FROM mysql.user;","select user, host from mysql.user"], output:[
+          {t:"out",l:"+------------------+-----------+"},
+          {t:"out",l:"| user             | host      |"},
+          {t:"out",l:"+------------------+-----------+"},
+          {t:"out",l:"| root             | localhost |"},
+          {t:"ok", l:"| tom              | localhost |"},
+          {t:"out",l:"| mysql.infoschema | localhost |"},
+          {t:"out",l:"| mysql.session    | localhost |"},
+          {t:"out",l:"+------------------+-----------+"},
+          {t:"dim",l:""},
+          {t:"ok", l:"✔ tom is listed. Now grant him full privileges."},
+        ]}],
+        ubuntu:[{cmds:["select user, host from mysql.user;","SELECT user, host FROM mysql.user;","select user, host from mysql.user"], output:[
+          {t:"out",l:"+------------------+-----------+"},
+          {t:"out",l:"| user             | host      |"},
+          {t:"out",l:"+------------------+-----------+"},
+          {t:"out",l:"| root             | localhost |"},
+          {t:"ok", l:"| tom              | localhost |"},
+          {t:"out",l:"| mysql.infoschema | localhost |"},
+          {t:"out",l:"| mysql.session    | localhost |"},
+          {t:"out",l:"+------------------+-----------+"},
+          {t:"dim",l:""},
+          {t:"ok", l:"✔ tom is listed. Now grant him full privileges."},
+        ]}],
+      }
+    },
+    {
+      name:"Grant Tom full privileges",
+      hint:{rhel:"Try: grant all privileges on *.* to 'tom'@'localhost' with grant option;", ubuntu:"Try: grant all privileges on *.* to 'tom'@'localhost' with grant option;"},
+      accept:{
+        rhel:[{cmds:[
+          "grant all privileges on *.* to 'tom'@'localhost' with grant option;",
+          "GRANT ALL PRIVILEGES ON *.* TO 'tom'@'localhost' WITH GRANT OPTION;",
+          "grant all privileges on *.* to 'tom'@'localhost';",
+        ], output:[
+          {t:"ok", l:"Query OK, 0 rows affected (0.01 sec)"},
+          {t:"dim",l:""},
+          {t:"ok", l:"✔ Full privileges granted to tom. Flush privileges to apply."},
+        ]}],
+        ubuntu:[{cmds:[
+          "grant all privileges on *.* to 'tom'@'localhost' with grant option;",
+          "GRANT ALL PRIVILEGES ON *.* TO 'tom'@'localhost' WITH GRANT OPTION;",
+          "grant all privileges on *.* to 'tom'@'localhost';",
+        ], output:[
+          {t:"ok", l:"Query OK, 0 rows affected (0.01 sec)"},
+          {t:"dim",l:""},
+          {t:"ok", l:"✔ Full privileges granted to tom. Flush privileges to apply."},
+        ]}],
+      }
+    },
+    {
+      name:"Flush privileges",
+      hint:{rhel:"Try: flush privileges;", ubuntu:"Try: flush privileges;"},
+      accept:{
+        rhel:[{cmds:["flush privileges;","FLUSH PRIVILEGES;","flush privileges"], output:[
+          {t:"ok", l:"Query OK, 0 rows affected (0.01 sec)"},
+          {t:"dim",l:"Now verify tom's privileges look correct."},
+        ]}],
+        ubuntu:[{cmds:["flush privileges;","FLUSH PRIVILEGES;","flush privileges"], output:[
+          {t:"ok", l:"Query OK, 0 rows affected (0.01 sec)"},
+          {t:"dim",l:"Now verify tom's privileges look correct."},
+        ]}],
+      }
+    },
+    {
+      name:"Verify Tom's privileges",
+      hint:{rhel:"Try: show grants for 'tom'@'localhost';", ubuntu:"Try: show grants for 'tom'@'localhost';"},
+      accept:{
+        rhel:[{cmds:[
+          "show grants for 'tom'@'localhost';",
+          "SHOW GRANTS FOR 'tom'@'localhost';",
+          "show grants for tom@localhost;",
+        ], output:[
+          {t:"out",l:"+--------------------------------------------------------------+"},
+          {t:"out",l:"| Grants for tom@localhost                                     |"},
+          {t:"out",l:"+--------------------------------------------------------------+"},
+          {t:"ok", l:"| GRANT ALL PRIVILEGES ON *.* TO 'tom'@'localhost' WITH GRANT  |"},
+          {t:"out",l:"| OPTION                                                       |"},
+          {t:"out",l:"+--------------------------------------------------------------+"},
+          {t:"dim",l:""},
+          {t:"ok", l:"✔ Tom has full MySQL privileges. Setup complete."},
+          {t:"ok", l:"✔ Give Tom his credentials and let him know his account is ready."},
+        ]}],
+        ubuntu:[{cmds:[
+          "show grants for 'tom'@'localhost';",
+          "SHOW GRANTS FOR 'tom'@'localhost';",
+          "show grants for tom@localhost;",
+        ], output:[
+          {t:"out",l:"+--------------------------------------------------------------+"},
+          {t:"out",l:"| Grants for tom@localhost                                     |"},
+          {t:"out",l:"+--------------------------------------------------------------+"},
+          {t:"ok", l:"| GRANT ALL PRIVILEGES ON *.* TO 'tom'@'localhost' WITH GRANT  |"},
+          {t:"out",l:"| OPTION                                                       |"},
+          {t:"out",l:"+--------------------------------------------------------------+"},
+          {t:"dim",l:""},
+          {t:"ok", l:"✔ Tom has full MySQL privileges. Setup complete."},
+          {t:"ok", l:"✔ Give Tom his credentials and let him know his account is ready."},
         ]}],
       }
     },
