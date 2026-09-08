@@ -350,30 +350,14 @@ const S = [
           {t:"out",l:"Installing: mysql-server x86_64 8.0.36"},
           {t:"out",l:"Installing dependencies: mysql mysql-common mysql-errmsg"},
           {t:"ok", l:"Complete!"},
-          {t:"dim",l:"MySQL installed. Start and enable the service."},
+          {t:"dim",l:"MySQL installed. Now run mysql_secure_installation to harden it."},
         ]}],
         ubuntu:[{cmds:["sudo apt install mysql-server -y","sudo apt install mysql-server","apt install mysql-server -y","sudo apt-get install mysql-server -y"], output:[
           {t:"out",l:"Reading package lists... Done"},
           {t:"out",l:"The following NEW packages will be installed: mysql-server mysql-client mysql-common"},
           {t:"out",l:"Unpacking mysql-server-8.0 ..."},
           {t:"ok", l:"Setting up mysql-server-8.0 (8.0.36-0ubuntu0.22.04.1) ..."},
-          {t:"dim",l:"MySQL installed. Start and enable the service."},
-        ]}],
-      }
-    },
-    {
-      name:"Start and enable MySQL",
-      hint:{rhel:"Try: sudo systemctl enable --now mysqld", ubuntu:"Try: sudo systemctl enable --now mysql"},
-      accept:{
-        rhel:[{cmds:["sudo systemctl enable --now mysqld","sudo systemctl start mysqld","sudo systemctl enable mysqld","systemctl enable --now mysqld"], output:[
-          {t:"ok", l:"Created symlink /etc/systemd/system/multi-user.target.wants/mysqld.service"},
-          {t:"ok", l:"[done] mysqld started and enabled on boot."},
-          {t:"dim",l:"Now run the secure installation script to harden MySQL."},
-        ]}],
-        ubuntu:[{cmds:["sudo systemctl enable --now mysql","sudo systemctl start mysql","sudo systemctl enable mysql","systemctl enable --now mysql"], output:[
-          {t:"ok", l:"Synchronizing state of mysql.service with SysV service script with /lib/systemd/systemd-sysv-install."},
-          {t:"ok", l:"[done] mysql started and enabled on boot."},
-          {t:"dim",l:"Now run the secure installation script to harden MySQL."},
+          {t:"dim",l:"MySQL installed. Now run mysql_secure_installation to harden it."},
         ]}],
       }
     },
