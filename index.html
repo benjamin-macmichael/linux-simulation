@@ -110,22 +110,18 @@ header p{font-size:13px;color:var(--muted);}
 <script>
 let distro = 'rhel';
 
-// saves progress per scenario per distro: { stageIdx, done, currentHost }
 const progress = {};
-
 function progressKey(scenarioIdx, d) { return `${scenarioIdx}_${d}`; }
-
 function saveProgress() {
   const key = progressKey(state.scenarioIdx, distro);
   progress[key] = { stageIdx: state.stageIdx, done: state.done, currentHost: state.currentHost };
 }
-
 function setDistro(d) {
-  saveProgress(); // save current distro progress before switching
+  saveProgress();
   distro = d;
   document.getElementById('btn-rhel').classList.toggle('active', d === 'rhel');
   document.getElementById('btn-ubuntu').classList.toggle('active', d === 'ubuntu');
-  loadScenario(state.scenarioIdx, true); // true = restore saved progress
+  loadScenario(state.scenarioIdx, true);
 }
 
 const S = [
@@ -280,11 +276,11 @@ const S = [
       accept:{
         rhel:[{cmds:["sudo usermod -aG sshuser jdoe","usermod -aG sshuser jdoe","sudo gpasswd -a jdoe sshuser"], output:[
           {t:"ok", l:"[done] jdoe added to sshuser group."},
-          {t:"dim",l:"Group changes take effect on jdoe's next login. Verify the change."},
+          {t:"dim",l:"Verify the change took effect."},
         ]}],
         ubuntu:[{cmds:["sudo usermod -aG sshuser jdoe","usermod -aG sshuser jdoe","sudo gpasswd -a jdoe sshuser"], output:[
           {t:"ok", l:"[done] jdoe added to sshuser group."},
-          {t:"dim",l:"Group changes take effect on jdoe's next login. Verify the change."},
+          {t:"dim",l:"Verify the change took effect."},
         ]}],
       }
     },
@@ -367,19 +363,14 @@ const S = [
       accept:{
         rhel:[{cmds:["sudo mysql_secure_installation","mysql_secure_installation"], output:[
           {t:"out",l:"Securing the MySQL server deployment."},
-          {t:"out",l:""},
           {t:"out",l:"VALIDATE PASSWORD COMPONENT can be used to test passwords..."},
           {t:"out",l:"Press y|Y for Yes, any other key for No: No"},
-          {t:"out",l:""},
           {t:"out",l:"Remove anonymous users? (Press y|Y for Yes): Yes"},
           {t:"ok", l:" ... Success!"},
-          {t:"out",l:""},
           {t:"out",l:"Disallow root login remotely? (Press y|Y for Yes): Yes"},
           {t:"ok", l:" ... Success!"},
-          {t:"out",l:""},
           {t:"out",l:"Remove test database and access to it? (Press y|Y for Yes): Yes"},
           {t:"ok", l:" ... Success!"},
-          {t:"out",l:""},
           {t:"out",l:"Reload privilege tables now? (Press y|Y for Yes): Yes"},
           {t:"ok", l:" ... Success!"},
           {t:"dim",l:""},
@@ -387,19 +378,14 @@ const S = [
         ]}],
         ubuntu:[{cmds:["sudo mysql_secure_installation","mysql_secure_installation"], output:[
           {t:"out",l:"Securing the MySQL server deployment."},
-          {t:"out",l:""},
           {t:"out",l:"VALIDATE PASSWORD COMPONENT can be used to test passwords..."},
           {t:"out",l:"Press y|Y for Yes, any other key for No: No"},
-          {t:"out",l:""},
           {t:"out",l:"Remove anonymous users? (Press y|Y for Yes): Yes"},
           {t:"ok", l:" ... Success!"},
-          {t:"out",l:""},
           {t:"out",l:"Disallow root login remotely? (Press y|Y for Yes): Yes"},
           {t:"ok", l:" ... Success!"},
-          {t:"out",l:""},
           {t:"out",l:"Remove test database and access to it? (Press y|Y for Yes): Yes"},
           {t:"ok", l:" ... Success!"},
-          {t:"out",l:""},
           {t:"out",l:"Reload privilege tables now? (Press y|Y for Yes): Yes"},
           {t:"ok", l:" ... Success!"},
           {t:"dim",l:""},
@@ -415,9 +401,7 @@ const S = [
           {t:"out",l:"Welcome to the MySQL monitor.  Commands end with ; or \\g."},
           {t:"out",l:"Your MySQL connection id is 8"},
           {t:"out",l:"Server version: 8.0.36 MySQL Community Server - GPL"},
-          {t:"dim",l:""},
           {t:"out",l:"Type 'help;' or '\\h' for help. Type '\\c' to clear the current input statement."},
-          {t:"out",l:""},
           {t:"out",l:"mysql>"},
           {t:"dim",l:""},
           {t:"dim",l:"You are now inside the MySQL shell. Set the root password to SecurePass123!"},
@@ -426,9 +410,7 @@ const S = [
           {t:"out",l:"Welcome to the MySQL monitor.  Commands end with ; or \\g."},
           {t:"out",l:"Your MySQL connection id is 8"},
           {t:"out",l:"Server version: 8.0.36-0ubuntu0.22.04.1 (Ubuntu)"},
-          {t:"dim",l:""},
           {t:"out",l:"Type 'help;' or '\\h' for help. Type '\\c' to clear the current input statement."},
-          {t:"out",l:""},
           {t:"out",l:"mysql>"},
           {t:"dim",l:""},
           {t:"dim",l:"You are now inside the MySQL shell. Set the root password to SecurePass123!"},
@@ -496,7 +478,6 @@ const S = [
         rhel:[{cmds:["timedatectl","sudo timedatectl","date"], output:[
           {t:"out",l:"               Local time: Mon 2025-05-05 09:14:32 MDT"},
           {t:"out",l:"           Universal time: Mon 2025-05-05 15:14:32 UTC"},
-          {t:"out",l:"                 RTC time: Mon 2025-05-05 15:14:32"},
           {t:"out",l:"                Time zone: America/Denver (MDT, -0600)"},
           {t:"ok", l:"         NTP synchronized: yes"},
           {t:"dim",l:""},
@@ -505,7 +486,6 @@ const S = [
         ubuntu:[{cmds:["timedatectl","sudo timedatectl","date"], output:[
           {t:"out",l:"               Local time: Mon 2025-05-05 09:14:32 MDT"},
           {t:"out",l:"           Universal time: Mon 2025-05-05 15:14:32 UTC"},
-          {t:"out",l:"                 RTC time: Mon 2025-05-05 15:14:32"},
           {t:"out",l:"                Time zone: America/Denver (MDT, -0600)"},
           {t:"ok", l:"         NTP synchronized: yes"},
           {t:"dim",l:""},
@@ -858,7 +838,7 @@ const S = [
     },
     {
       name:"Allow SSH through firewall",
-      hint:{rhel:"Try: sudo firewall-cmd --permanent --add-service=ssh && sudo firewall-cmd --reload", ubuntu:"Try: sudo ufw allow ssh"},
+      hint:{rhel:"Try: sudo firewall-cmd --permanent --add-service=ssh", ubuntu:"Try: sudo ufw allow ssh"},
       accept:{
         rhel:[{cmds:["sudo firewall-cmd --permanent --add-service=ssh","firewall-cmd --permanent --add-service=ssh","sudo firewall-cmd --permanent --add-port=22/tcp","sudo firewall-cmd --add-service=ssh"], output:[
           {t:"ok", l:"success"},
@@ -992,12 +972,12 @@ const S = [
       name:"Add AllowGroups to sshd_config",
       hint:{rhel:"Try: echo 'AllowGroups sshuser' | sudo tee -a /etc/ssh/sshd_config", ubuntu:"Try: echo 'AllowGroups sshuser' | sudo tee -a /etc/ssh/sshd_config"},
       accept:{
-        rhel:[{cmds:["echo 'AllowGroups sshuser' | sudo tee -a /etc/ssh/sshd_config","sudo nano /etc/ssh/sshd_config","sudo vi /etc/ssh/sshd_config","sudo vim /etc/ssh/sshd_config","echo 'AllowGroups sshuser' >> /etc/ssh/sshd_config"], output:[
+        rhel:[{cmds:["echo 'AllowGroups sshuser' | sudo tee -a /etc/ssh/sshd_config","sudo nano /etc/ssh/sshd_config","sudo vi /etc/ssh/sshd_config","sudo vim /etc/ssh/sshd_config"], output:[
           {t:"ok", l:"AllowGroups sshuser"},
           {t:"ok", l:"[done] AllowGroups added to sshd_config."},
           {t:"dim",l:"Reload sshd to apply the change."},
         ]}],
-        ubuntu:[{cmds:["echo 'AllowGroups sshuser' | sudo tee -a /etc/ssh/sshd_config","sudo nano /etc/ssh/sshd_config","sudo vi /etc/ssh/sshd_config","sudo vim /etc/ssh/sshd_config","echo 'AllowGroups sshuser' >> /etc/ssh/sshd_config"], output:[
+        ubuntu:[{cmds:["echo 'AllowGroups sshuser' | sudo tee -a /etc/ssh/sshd_config","sudo nano /etc/ssh/sshd_config","sudo vi /etc/ssh/sshd_config","sudo vim /etc/ssh/sshd_config"], output:[
           {t:"ok", l:"AllowGroups sshuser"},
           {t:"ok", l:"[done] AllowGroups added to sshd_config."},
           {t:"dim",l:"Reload ssh to apply the change."},
@@ -1106,49 +1086,13 @@ const S = [
           {t:"out",l:"Resolving dependencies..."},
           {t:"out",l:"Installing: net-tools x86_64 2.0-0.62.20160912git.el9"},
           {t:"ok", l:"Complete!"},
-          {t:"dim",l:"ifconfig is now available. Next: check for and remove Sophos if it's installed."},
+          {t:"dim",l:""},
+          {t:"ok", l:"✔ Server hardening complete. Remember to: reboot to apply kernel updates, install Falcon, and add to Veeam."},
         ]}],
         ubuntu:[{cmds:["sudo apt install net-tools -y","sudo apt install net-tools","apt install net-tools -y","sudo apt-get install net-tools -y"], output:[
           {t:"out",l:"Reading package lists... Done"},
           {t:"out",l:"The following NEW packages will be installed: net-tools"},
           {t:"ok", l:"Setting up net-tools (1.60+git20181103.0eebece-1ubuntu5)..."},
-          {t:"dim",l:"ifconfig is now available. Next: check for and remove Sophos if it's installed."},
-        ]}],
-      }
-    },
-    {
-      name:"Check for and remove Sophos",
-      hint:{rhel:"Try: sudo find / -name 'uninstall.sh' 2>/dev/null", ubuntu:"Try: sudo find / -name 'uninstall.sh' 2>/dev/null"},
-      accept:{
-        rhel:[{cmds:["sudo find / -name 'uninstall.sh' 2>/dev/null","find / -name 'uninstall.sh' 2>/dev/null","ls /opt/sophos-av","sudo ls /opt/sophos-av","cd /opt/sophos-av"], output:[
-          {t:"out",l:"/opt/sophos-av/uninstall.sh"},
-          {t:"dim",l:""},
-          {t:"warn",l:"Sophos is installed. Run the uninstall script to remove it — Falcon is the approved security agent."},
-          {t:"dim",l:"Try: sudo /opt/sophos-av/uninstall.sh"},
-        ]}],
-        ubuntu:[{cmds:["sudo find / -name 'uninstall.sh' 2>/dev/null","find / -name 'uninstall.sh' 2>/dev/null","ls /opt/sophos-av","sudo ls /opt/sophos-av","cd /opt/sophos-av"], output:[
-          {t:"out",l:"/opt/sophos-av/uninstall.sh"},
-          {t:"dim",l:""},
-          {t:"warn",l:"Sophos is installed. Run the uninstall script to remove it — Falcon is the approved security agent."},
-          {t:"dim",l:"Try: sudo /opt/sophos-av/uninstall.sh"},
-        ]}],
-      }
-    },
-    {
-      name:"Uninstall Sophos",
-      hint:{rhel:"Try: sudo /opt/sophos-av/uninstall.sh", ubuntu:"Try: sudo /opt/sophos-av/uninstall.sh"},
-      accept:{
-        rhel:[{cmds:["sudo /opt/sophos-av/uninstall.sh","/opt/sophos-av/uninstall.sh","sudo sh /opt/sophos-av/uninstall.sh"], output:[
-          {t:"out",l:"Stopping Sophos Anti-Virus..."},
-          {t:"out",l:"Removing Sophos Anti-Virus..."},
-          {t:"ok", l:"Sophos Anti-Virus has been uninstalled."},
-          {t:"dim",l:""},
-          {t:"ok", l:"✔ Server hardening complete. Remember to: reboot to apply kernel updates, install Falcon, and add to Veeam."},
-        ]}],
-        ubuntu:[{cmds:["sudo /opt/sophos-av/uninstall.sh","/opt/sophos-av/uninstall.sh","sudo sh /opt/sophos-av/uninstall.sh"], output:[
-          {t:"out",l:"Stopping Sophos Anti-Virus..."},
-          {t:"out",l:"Removing Sophos Anti-Virus..."},
-          {t:"ok", l:"Sophos Anti-Virus has been uninstalled."},
           {t:"dim",l:""},
           {t:"ok", l:"✔ Server hardening complete. Remember to: reboot to apply kernel updates, install Falcon, and add to Veeam."},
         ]}],
@@ -1181,10 +1125,9 @@ const state={scenarioIdx:0,scenario:null,stageIdx:0,done:false,currentHost:''};
 
 // ─── CORE ─────────────────────────────────────────────────────────────────────
 function loadScenario(idx, restoreProgress=false){
-  saveProgress(); // save before switching scenario too
+  saveProgress();
   state.scenarioIdx=idx;
   state.scenario=S[idx];
-
   const key = progressKey(idx, distro);
   const saved = restoreProgress && progress[key];
   state.stageIdx = saved ? saved.stageIdx : 0;
@@ -1255,12 +1198,9 @@ function onKey(e){
     return;
   }
   document.getElementById('hint-bar').classList.remove('show');
-
-  // stage accepts take priority
   const stage=sc.stages[state.stageIdx];
   const accepts=stage.accept[distro];
   const match=accepts.find(a=>a.cmds.some(c=>cmd===c));
-
   if(!match){
     const neutral=NEUTRAL.find(n=>n.re.test(cmd));
     if(neutral){
@@ -1273,7 +1213,6 @@ function onKey(e){
       return;
     }
   }
-
   if(match){
     match.output.forEach(l=>appendLine(l.l,l.t));
     appendBlank();
@@ -1294,7 +1233,6 @@ function onKey(e){
     refocus();
     return;
   }
-
   appendLine(`bash: ${cmd.split(' ')[0]}: command not found`,'err');
   appendLine(`(Not the right command for this stage — try 💡 Hint if stuck)`,'dim');
   appendBlank();
